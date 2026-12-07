@@ -1662,7 +1662,7 @@ struct LeaderboardPill: View {
     let action: () -> Void
 
     var body: some View {
-        ProviderPill(providerId: "leaderboard", providerName: "Leaderboard", isSelected: isSelected, hasData: true,
+        ProviderPill(providerId: "leaderboard", providerName: "排行榜", isSelected: isSelected, hasData: true,
                      symbol: "trophy.fill", action: action)
     }
 }

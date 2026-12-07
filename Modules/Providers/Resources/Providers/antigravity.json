@@ -34,7 +34,8 @@
   },
   "cli": [
     "agy",
-    "~/.local/bin/agy"
+    "~/.local/bin/agy",
+    "~/.gemini/bin/agy"
   ],
   "enabledByDefault": true,
   "order": 40,
@@ -94,12 +95,32 @@
       "label": "Cloud",
       "summary": "Reads your quota from Google with the login Antigravity saved",
       "credential": {
-        "keychain": {
-          "service": "gemini",
-          "account": "antigravity",
-          "encoding": "goKeyringBase64",
-          "token": "$.token.access_token"
-        },
+        "firstOf": [
+          {
+            "keychain": {
+              "service": "gemini",
+              "account": "antigravity-unified",
+              "encoding": "goKeyringBase64",
+              "token": "$.token.access_token"
+            }
+          },
+          {
+            "keychain": {
+              "service": "gemini",
+              "account": "antigravity-unified",
+              "encoding": "goKeyringBase64",
+              "token": "$.access_token"
+            }
+          },
+          {
+            "keychain": {
+              "service": "gemini",
+              "account": "antigravity",
+              "encoding": "goKeyringBase64",
+              "token": "$.token.access_token"
+            }
+          }
+        ],
         "refresh": {
           "cli": {
             "cli": "agy",
