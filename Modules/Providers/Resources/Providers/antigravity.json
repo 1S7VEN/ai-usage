@@ -165,7 +165,9 @@
                 ],
                 "plan": [
                   "$.paidTier.name",
+                  "$.paidTier.id",
                   "$.currentTier.name",
+                  "$.currentTier.id",
                   "$.planInfo.planType"
                 ]
               }
@@ -193,7 +195,9 @@
                 ],
                 "plan": [
                   "$.paidTier.name",
+                  "$.paidTier.id",
                   "$.currentTier.name",
+                  "$.currentTier.id",
                   "$.planInfo.planType"
                 ]
               }
@@ -216,7 +220,7 @@
               },
               "keep": {
                 "summaryAnswered": {
-                  "pattern": "(\"groups\"\\s*:\\s*\\[)"
+                  "pattern": "(\"gemini-(?:5h|weekly)\")"
                 }
               }
             },
@@ -239,13 +243,36 @@
               },
               "keep": {
                 "summaryAnswered": {
-                  "pattern": "(\"groups\"\\s*:\\s*\\[)"
+                  "pattern": "(\"gemini-(?:5h|weekly)\")"
+                }
+              }
+            },
+            {
+              "name": "models",
+              "optional": true,
+              "dropEmpty": ["project"],
+              "request": {
+                "url": "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
+                "method": "POST",
+                "timeout": 15,
+                "body": "{\"project\":\"{{project}}\"}",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+                  "Authorization": "Bearer {{token}}",
+                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
+                }
+              },
+              "keep": {
+                "modelsAnswered": {
+                  "pattern": "(\"models\"\\s*:\\s*\\{)"
                 }
               }
             },
             {
               "name": "modelsDaily",
               "optional": true,
+              "unless": "modelsAnswered",
               "dropEmpty": ["project"],
               "request": {
                 "url": "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
@@ -266,25 +293,21 @@
               }
             },
             {
-              "name": "models",
+              "name": "quota",
               "optional": true,
-              "unless": "modelsAnswered",
+              "unless": "summaryAnswered",
               "dropEmpty": ["project"],
               "request": {
-                "url": "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
+                "url": "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota",
                 "method": "POST",
                 "timeout": 15,
+                "acceptedStatuses": [200, 403],
                 "body": "{\"project\":\"{{project}}\"}",
                 "headers": {
                   "Content-Type": "application/json",
                   "Accept": "application/json",
                   "Authorization": "Bearer {{token}}",
                   "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              },
-              "keep": {
-                "modelsAnswered": {
-                  "pattern": "(\"models\"\\s*:\\s*\\{)"
                 }
               }
             },

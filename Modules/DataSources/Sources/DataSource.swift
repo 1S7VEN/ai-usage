@@ -132,6 +132,9 @@ public struct DataSource: Sendable {
     }
 
     private func read(_ response: Response, credential: Credential?) throws -> UsageSnapshot {
+        if providerId == "antigravity" && kind == "cloud" {
+            Self.logAntigravityCloudStructure(response)
+        }
         let facts = MappingFacts(
             credential: visibleCredential(credential),
             context: contextFiles.mapValues { $0.fields() }
@@ -143,6 +146,68 @@ public struct DataSource: Sendable {
         } catch {
             throw DataSourceError.wrap(error, as: .mapping)
         }
+    }
+
+    /// Logs non-secret payload structure for Antigravity Cloud responses to aid quota debugging.
+    private static func logAntigravityCloudStructure(_ response: Response) {
+        guard let root = (try? JSONSerialization.jsonObject(with: response.body, options: [.fragmentsAllowed])) as? [String: Any] else {
+            AppLog.probes.info("antigravity cloud structure: non-object body")
+            return
+        }
+        var parts = ["steps=[\(root.keys.sorted().joined(separator: ","))]"]
+        for name in ["plan", "planDaily"] {
+            guard let obj = root[name] as? [String: Any] else { continue }
+            var meta = "\(name):keys=[\(obj.keys.sorted().joined(separator: ","))]"
+            if let ineligible = obj["ineligibleTiers"] as? [[String: Any]] {
+                let codes = ineligible.compactMap { $0["reasonCode"] as? String }
+                if !codes.isEmpty { meta += ",ineligible=[\(codes.joined(separator: ","))]" }
+            }
+            parts.append(meta)
+        }
+        for name in ["summaryDaily", "summary"] {
+            guard let obj = root[name] as? [String: Any] else { continue }
+            let groups = ((obj["response"] as? [String: Any])?["groups"] as? [[String: Any]])
+                ?? ((obj["summary"] as? [String: Any])?["groups"] as? [[String: Any]])
+                ?? (obj["groups"] as? [[String: Any]])
+                ?? []
+            var bucketsDesc: [String] = []
+            for group in groups {
+                for bucket in (group["buckets"] as? [[String: Any]] ?? []) {
+                    let bid = (bucket["bucketId"] as? String) ?? (bucket["id"] as? String) ?? "?"
+                    let win = (bucket["window"] as? String) ?? "-"
+                    let disabled = (bucket["disabled"] as? Bool) ?? false
+                    let nested = bucket["remaining"] as? [String: Any]
+                    let remNum = (bucket["remainingFraction"] as? Double)
+                        ?? (bucket["remaining_fraction"] as? Double)
+                        ?? (nested?["remainingFraction"] as? Double)
+                        ?? (nested?["remaining_fraction"] as? Double)
+                        ?? ((nested?["case"] as? String) == "remainingFraction" ? (nested?["value"] as? Double) : nil)
+                    let remStr = remNum.map { String(format: "%.3f", $0) } ?? "nil"
+                    let hasRT = !((bucket["resetTime"] as? String) ?? (bucket["reset_time"] as? String) ?? "").isEmpty
+                    bucketsDesc.append("\(bid)(w=\(win),r=\(remStr),d=\(disabled),rt=\(hasRT ? "yes" : "no"))")
+                }
+            }
+            parts.append("\(name):[\(bucketsDesc.joined(separator: ","))]")
+        }
+        for name in ["models", "modelsDaily"] {
+            guard let obj = root[name] as? [String: Any], let models = obj["models"] as? [String: Any] else { continue }
+            let fractions: [Double] = models.values.compactMap { value in
+                guard let m = value as? [String: Any], (m["isInternal"] as? Bool) != true,
+                      let info = m["quotaInfo"] as? [String: Any],
+                      let frac = info["remainingFraction"] as? Double else { return nil }
+                return frac
+            }
+            let minStr = fractions.min().map { String(format: "%.3f", $0) } ?? "nil"
+            let maxStr = fractions.max().map { String(format: "%.3f", $0) } ?? "nil"
+            parts.append("\(name):count=\(fractions.count)(min=\(minStr),max=\(maxStr))")
+        }
+        if let quota = root["quota"] as? [String: Any], let buckets = quota["buckets"] as? [[String: Any]] {
+            let fractions = buckets.compactMap { $0["remainingFraction"] as? Double }
+            let minStr = fractions.min().map { String(format: "%.3f", $0) } ?? "nil"
+            let maxStr = fractions.max().map { String(format: "%.3f", $0) } ?? "nil"
+            parts.append("quota:count=\(buckets.count)(min=\(minStr),max=\(maxStr))")
+        }
+        AppLog.probes.info("antigravity cloud structure: \(parts.joined(separator: " | "))")
     }
 
     /// What a mapping may read of the credential — never a token. A script

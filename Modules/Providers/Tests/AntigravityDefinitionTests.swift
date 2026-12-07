@@ -410,6 +410,53 @@ struct AntigravityDefinitionTests {
         #expect(quotas.map { Int($0.percentRemaining.rounded()) } == [0, 48, 35])
     }
 
+    @Test func `should fall back to cloudcode-pa summary and merge when daily returns argon only`() async throws {
+        let seen = Seen()
+        let dailyArgonOnly = #"{"groups":[{"displayName":"Gemini 4 Argon","buckets":[{"bucketId":"gemini-argon-wtu-weekly","remainingFraction":1.0}]}]}"#
+        let prodGemini = #"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-weekly","remainingFraction":0.68,"resetTime":"2026-12-14T00:00:00Z"},{"bucketId":"gemini-5h","remainingFraction":0.81,"resetTime":"2026-12-07T21:00:00Z"}]}]}"#
+        let provider = try make(source: "cloud", running: false, answers: [
+            "daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary": (200, dailyArgonOnly),
+            "cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary": (200, prodGemini),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#, seen: seen)
+        let quotas = try await provider.refreshPlain().quotas
+        #expect(quotas.map(\.quotaType) == [.session, .weekly, .modelSpecific("Argon Weekly")])
+        #expect(quotas.map { Int($0.percentRemaining.rounded()) } == [81, 68, 100])
+        let hosts = seen.requests.filter { $0.url?.path.hasSuffix("retrieveUserQuotaSummary") == true }.compactMap { $0.url?.host }
+        #expect(hosts == ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com"])
+    }
+
+    @Test func `should report zero percent when proto3 omits remainingFraction beside a valid resetTime`() async throws {
+        let depletedSummary = #"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","resetTime":"2026-12-07T21:00:00Z"},{"bucketId":"gemini-weekly","remainingFraction":0.68,"resetTime":"2026-12-14T00:00:00Z"}]}]}"#
+        let provider = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, depletedSummary),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#)
+        let quotas = try await provider.refreshPlain().quotas
+        #expect(quotas.map(\.quotaType) == [.session, .weekly])
+        #expect(quotas.map { Int($0.percentRemaining.rounded()) } == [0, 68])
+    }
+
+    @Test func `should use retrieveUserQuota to override placeholder 100 models and tolerate 403`() async throws {
+        let placeholderModels = #"{"models":{"gemini-3-pro":{"displayName":"Gemini 3 Pro","quotaInfo":{"remainingFraction":1.0}}}}"#
+        let verifiedBuckets = #"{"buckets":[{"modelId":"gemini-3-pro","remainingFraction":0.81,"resetTime":"2026-12-07T21:00:00Z"}]}"#
+        let provider = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summaryWithoutGemini),
+            "fetchAvailableModels": (200, placeholderModels),
+            "retrieveUserQuota": (200, verifiedBuckets),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#)
+        let quotas = try await provider.refreshPlain().quotas
+        #expect(quotas.map(\.quotaType) == [.modelSpecific("Claude 5h"), .modelSpecific("Claude 7d"), .modelSpecific("Gemini 5h")])
+        #expect(quotas.map { Int($0.percentRemaining.rounded()) } == [0, 48, 81])
+
+        let forbiddenProvider = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summaryWithoutGemini),
+            "fetchAvailableModels": (200, Self.models),
+            "retrieveUserQuota": (403, #"{"error":"forbidden"}"#),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#)
+        let fallbackQuotas = try await forbiddenProvider.refreshPlain().quotas
+        #expect(fallbackQuotas.map(\.quotaType) == [.modelSpecific("Claude 5h"), .modelSpecific("Claude 7d"), .modelSpecific("Gemini 5h")])
+        #expect(fallbackQuotas.map { Int($0.percentRemaining.rounded()) } == [0, 48, 95])
+    }
+
     @Test func `should not fall back to Cloud when App is active by default and the app has no CSRF token`() async throws {
         let provider = try make(running: true, app: Self.appWithoutCSRF, answers: [
             "retrieveUserQuotaSummary": (200, Self.summary),

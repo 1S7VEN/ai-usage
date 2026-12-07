@@ -1,0 +1,207 @@
+import Diagnostics
+import Foundation
+import Observation
+import Quotas
+
+/// Single quota item stored inside an archived Antigravity account snapshot.
+/// Contains non-secret quota metrics and reset timestamps only.
+public struct AntigravityLedgerQuota: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let title: String
+    public let percentRemaining: Double
+    public let resetsAt: Date?
+    public let resetText: String?
+    public let windowDuration: TimeInterval?
+
+    public init(
+        id: String,
+        title: String,
+        percentRemaining: Double,
+        resetsAt: Date? = nil,
+        resetText: String? = nil,
+        windowDuration: TimeInterval? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.percentRemaining = percentRemaining
+        self.resetsAt = resetsAt
+        self.resetText = resetText
+        self.windowDuration = windowDuration
+    }
+
+    /// True once the recorded reset timestamp has elapsed.
+    public func hasReset(at now: Date = Date()) -> Bool {
+        resetsAt.map { now >= $0 } ?? false
+    }
+
+    /// Shows 100% once a timed quota has passed its reset timestamp.
+    public func effectivePercentRemaining(at now: Date = Date()) -> Double {
+        hasReset(at: now) ? 100 : percentRemaining
+    }
+}
+
+/// Non-secret quota snapshot archived for one VS Code Antigravity Google account.
+public struct AntigravityLedgerEntry: Codable, Equatable, Identifiable, Sendable {
+    public var id: String { email.lowercased() }
+    public var email: String
+    public var nickname: String
+    public var planBadge: String?
+    public var quotas: [AntigravityLedgerQuota]
+    public var capturedAt: Date
+    public var sourceLabel: String?
+
+    public var displayName: String {
+        let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? email : trimmed
+    }
+
+    /// True when at least one quota has a reset timestamp and all timed quotas have elapsed.
+    public func isAllTimedQuotasReset(at now: Date = Date()) -> Bool {
+        let timed = quotas.filter { $0.resetsAt != nil }
+        guard !timed.isEmpty else { return false }
+        let hadUsageOrTimer = quotas.contains { $0.percentRemaining < 99.9 || $0.resetsAt != nil }
+        return hadUsageOrTimer && timed.allSatisfy { $0.hasReset(at: now) }
+    }
+}
+
+/// Local non-secret ledger of Antigravity accounts switched in VS Code.
+/// Automatically archives each seen email's latest quota snapshot and reset times.
+@MainActor
+@Observable
+public final class AntigravityAccountLedger {
+    public static let shared = AntigravityAccountLedger()
+
+    private struct Storage: Codable {
+        var activeEmail: String?
+        var entries: [AntigravityLedgerEntry]
+    }
+
+    public private(set) var entries: [AntigravityLedgerEntry] = []
+    public private(set) var activeEmail: String?
+
+    @ObservationIgnored private let fileURL: URL
+
+    public init(fileURL: URL = Self.defaultFileURL) {
+        self.fileURL = fileURL
+        load()
+    }
+
+    public static var defaultFileURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".claudebar", isDirectory: true)
+            .appendingPathComponent("antigravity-ledger.json", isDirectory: false)
+    }
+
+    /// Records the latest non-secret snapshot for an Antigravity account identified by email.
+    public func record(snapshot: UsageSnapshot, sourceLabel: String?) {
+        guard snapshot.providerId == "antigravity" else { return }
+        guard let rawEmail = snapshot.accountEmail?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawEmail.isEmpty else { return }
+
+        let key = rawEmail.lowercased()
+        let mappedQuotas = snapshot.quotas.map { quota in
+            AntigravityLedgerQuota(
+                id: quota.quotaType.quotaKey,
+                title: QuotaLabel(quota).name,
+                percentRemaining: quota.percentRemaining,
+                resetsAt: quota.resetsAt,
+                resetText: quota.resetText,
+                windowDuration: quota.windowDuration
+            )
+        }
+
+        let plan = snapshot.accountTier?.badgeText
+        var changed = (activeEmail != key)
+        activeEmail = key
+
+        if let index = entries.firstIndex(where: { $0.id == key }) {
+            let existing = entries[index]
+            let updated = AntigravityLedgerEntry(
+                email: rawEmail,
+                nickname: existing.nickname,
+                planBadge: plan,
+                quotas: mappedQuotas,
+                capturedAt: snapshot.capturedAt,
+                sourceLabel: sourceLabel
+            )
+            if updated != existing {
+                entries[index] = updated
+                changed = true
+            }
+        } else {
+            let created = AntigravityLedgerEntry(
+                email: rawEmail,
+                nickname: "",
+                planBadge: plan,
+                quotas: mappedQuotas,
+                capturedAt: snapshot.capturedAt,
+                sourceLabel: sourceLabel
+            )
+            entries.append(created)
+            changed = true
+        }
+
+        if changed {
+            save()
+        }
+    }
+
+    public func rename(email: String, to nickname: String) {
+        let key = email.lowercased()
+        guard let index = entries.firstIndex(where: { $0.id == key }) else { return }
+        let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard entries[index].nickname != trimmed else { return }
+        entries[index].nickname = trimmed
+        save()
+    }
+
+    public func move(email: String, offset: Int) {
+        let key = email.lowercased()
+        guard let from = entries.firstIndex(where: { $0.id == key }) else { return }
+        let target = Swift.min(Swift.max(0, from + offset), entries.count - 1)
+        guard from != target else { return }
+        let item = entries.remove(at: from)
+        entries.insert(item, at: target)
+        save()
+    }
+
+    public func remove(email: String) {
+        let key = email.lowercased()
+        let before = entries.count
+        entries.removeAll { $0.id == key }
+        if activeEmail == key {
+            activeEmail = nil
+        }
+        if entries.count != before {
+            save()
+        }
+    }
+
+    private func load() {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let decoded = try decoder.decode(Storage.self, from: data)
+            entries = decoded.entries
+            activeEmail = decoded.activeEmail?.lowercased()
+        } catch {
+            AppLog.ui.error("Failed to read antigravity ledger: \(error.localizedDescription)")
+        }
+    }
+
+    private func save() {
+        do {
+            let dir = fileURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let data = try encoder.encode(Storage(activeEmail: activeEmail, entries: entries))
+            try data.write(to: fileURL, options: .atomic)
+        } catch {
+            AppLog.ui.error("Failed to save antigravity ledger: \(error.localizedDescription)")
+        }
+    }
+}

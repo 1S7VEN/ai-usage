@@ -43,6 +43,8 @@ final class StatusItemLabelDriver {
     /// The content on show, so an unchanged render never redraws.
     private var lastContent: LabelContent?
     private var lastLabelSelection: [String]?
+    private var lastLedgerEmail: String?
+    private var lastLedgerCapturedAt: Date?
 
     /// Coalesces renders into actual button writes: at most one per
     /// `minimumWriteInterval`, plus the trailing flush. Everything the pixels
@@ -143,6 +145,17 @@ final class StatusItemLabelDriver {
     }
 
     private func currentLabelContent() -> LabelContent {
+        if let ag = monitor.login(id: "antigravity"), let agSnapshot = monitor.usage(of: ag) {
+            if agSnapshot.accountEmail != lastLedgerEmail || agSnapshot.capturedAt != lastLedgerCapturedAt {
+                lastLedgerEmail = agSnapshot.accountEmail
+                lastLedgerCapturedAt = agSnapshot.capturedAt
+                let agSource = ag.answeredByLabel
+                Task { @MainActor in
+                    AntigravityAccountLedger.shared.record(snapshot: agSnapshot, sourceLabel: agSource)
+                }
+            }
+        }
+
         let hasMultiplePinned = !settings.menuBarAdditionalProviderIds.isEmpty
         let pickedProviderId = activeSelection.selectedProviderId.flatMap { id in
             monitor.lineup.contains { $0.id == id } ? id : nil

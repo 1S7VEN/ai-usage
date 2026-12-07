@@ -1,0 +1,262 @@
+import SwiftUI
+import Quotas
+import Providers
+
+/// Renders all archived Antigravity accounts switched through VS Code,
+/// showing last recorded remaining percentages, live reset countdowns, and inline nicknames.
+struct AntigravityLedgerSectionView: View {
+    @Environment(\.appTheme) private var theme
+    @State private var settings = AppSettings.shared
+    @State private var ledger = AntigravityAccountLedger.shared
+    @State private var editingEmail: String?
+    @State private var draftNickname = ""
+
+    private static let palette: [Color] = [.purple, .orange, .teal, .pink, .blue, .green]
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let now = context.date
+            if ledger.entries.count == 1, let only = ledger.entries.first {
+                singleEntryHint(only: only)
+            } else if ledger.entries.count >= 2 {
+                multiEntrySection(now: now)
+            }
+        }
+    }
+
+    private func singleEntryHint(only: AntigravityLedgerEntry) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "person.2.fill")
+                .popoverFont(10)
+                .foregroundStyle(theme.accentPrimary)
+            Text("多账号台账（已记 1 个：\(settings.shown(only.displayName))）· 在 VS Code 切其他号并刷新即同屏保留")
+                .popoverFont(10, weight: .medium)
+                .foregroundStyle(theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(theme.glassBackground.opacity(0.45)))
+    }
+
+    private func multiEntrySection(now: Date) -> some View {
+        let readyInactiveCount = ledger.entries.filter {
+            $0.id != ledger.activeEmail && $0.isAllTimedQuotasReset(at: now)
+        }.count
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "person.2.fill")
+                    .popoverFont(10)
+                    .foregroundStyle(theme.textSecondary)
+
+                Text("多账号台账（\(ledger.entries.count)）")
+                    .popoverFont(11, weight: .bold)
+                    .foregroundStyle(theme.textPrimary)
+
+                if readyInactiveCount > 0 {
+                    Text("\(readyInactiveCount) 个已重置可用")
+                        .popoverFont(9, weight: .semibold)
+                        .foregroundStyle(theme.statusHealthy)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(theme.statusHealthy.opacity(0.16)))
+                }
+
+                Spacer(minLength: 4)
+
+                Text("VSC 切号自动归档")
+                    .popoverFont(9, weight: .medium)
+                    .foregroundStyle(theme.textTertiary)
+            }
+            .padding(.horizontal, 4)
+
+            ForEach(Array(ledger.entries.enumerated()), id: \.element.id) { index, entry in
+                entryCard(entry: entry, index: index, now: now)
+            }
+        }
+    }
+
+    private func entryCard(entry: AntigravityLedgerEntry, index: Int, now: Date) -> some View {
+        let isActive = (entry.id == ledger.activeEmail)
+        let isResetReady = !isActive && entry.isAllTimedQuotasReset(at: now)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(String(entry.displayName.prefix(1)).uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Self.palette[index % Self.palette.count]))
+
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 5) {
+                        Text(settings.shown(entry.displayName))
+                            .popoverFont(11, weight: .semibold)
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(1)
+
+                        if let plan = entry.planBadge, !plan.isEmpty {
+                            Text(plan)
+                                .popoverFont(8, weight: .semibold)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(theme.accentPrimary.opacity(0.85)))
+                        }
+                    }
+
+                    if !entry.nickname.isEmpty {
+                        Text(settings.shown(entry.email))
+                            .popoverFont(9, weight: .medium)
+                            .foregroundStyle(theme.textTertiary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                if isActive {
+                    Text("当前")
+                        .popoverFont(9, weight: .semibold)
+                        .foregroundStyle(theme.accentPrimary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(theme.accentPrimary.opacity(0.16)))
+                } else if isResetReady {
+                    Text("已重置")
+                        .popoverFont(9, weight: .semibold)
+                        .foregroundStyle(theme.statusHealthy)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(theme.statusHealthy.opacity(0.16)))
+                } else {
+                    Text(ageDescription(for: entry.capturedAt, relativeTo: now))
+                        .popoverFont(9, weight: .medium)
+                        .foregroundStyle(theme.textTertiary)
+                }
+
+                Menu {
+                    Button("备注名称…") {
+                        editingEmail = entry.id
+                        draftNickname = entry.nickname
+                    }
+                    if index > 0 {
+                        Button("上移") { ledger.move(email: entry.email, offset: -1) }
+                    }
+                    if index < ledger.entries.count - 1 {
+                        Button("下移") { ledger.move(email: entry.email, offset: 1) }
+                    }
+                    Divider()
+                    Button("移除", role: .destructive) {
+                        if editingEmail == entry.id { editingEmail = nil }
+                        ledger.remove(email: entry.email)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .popoverFont(11)
+                        .foregroundStyle(theme.textTertiary)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+
+            if editingEmail == entry.id {
+                HStack(spacing: 6) {
+                    TextField("备注名（如：号1）", text: $draftNickname)
+                        .textFieldStyle(.roundedBorder)
+                        .font(theme.font(size: 11))
+                        .onSubmit {
+                            ledger.rename(email: entry.email, to: draftNickname)
+                            editingEmail = nil
+                        }
+                    Button("保存") {
+                        ledger.rename(email: entry.email, to: draftNickname)
+                        editingEmail = nil
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    Button("取消") {
+                        editingEmail = nil
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+
+            if !entry.quotas.isEmpty {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
+                    spacing: 6
+                ) {
+                    ForEach(entry.quotas) { quota in
+                        quotaCell(quota, now: now)
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: theme.cardCornerRadius)
+                .fill(theme.cardGradient)
+                .themeShadow(theme)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: theme.cardCornerRadius)
+                .stroke(isActive ? theme.accentPrimary.opacity(0.45) : theme.glassBorder, lineWidth: theme.cardBorderWidth)
+        )
+    }
+
+    private func quotaCell(_ quota: AntigravityLedgerQuota, now: Date) -> some View {
+        let effective = quota.effectivePercentRemaining(at: now)
+        let color = quotaColor(for: effective)
+        let resetLabel: String? = if quota.hasReset(at: now) {
+            "已重置"
+        } else if let resetsAt = quota.resetsAt {
+            "距重置 \(QuotaCardText.duration(.seconds(resetsAt.timeIntervalSince(now))))"
+        } else {
+            quota.resetText
+        }
+
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text(quota.title)
+                    .popoverFont(9, weight: .semibold)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Text("\(Int(effective.rounded()))%")
+                    .popoverFont(10, weight: .bold)
+                    .monospacedDigit()
+                    .foregroundStyle(color)
+            }
+            if let resetLabel, !resetLabel.isEmpty {
+                Text(resetLabel)
+                    .popoverFont(8, weight: .medium)
+                    .foregroundStyle(quota.hasReset(at: now) ? theme.statusHealthy : theme.textTertiary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(theme.glassBackground.opacity(0.5)))
+    }
+
+    private func quotaColor(for percentRemaining: Double) -> Color {
+        if percentRemaining >= 50 { return theme.statusHealthy }
+        if percentRemaining >= 20 { return theme.statusWarning }
+        return theme.statusCritical
+    }
+
+    private func ageDescription(for capturedAt: Date, relativeTo now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(capturedAt)))
+        if seconds < 60 { return "刚刚" }
+        let minutes = seconds / 60
+        if minutes < 60 { return "\(minutes)分钟前" }
+        let hours = minutes / 60
+        if hours < 24 { return "\(hours)小时前" }
+        return "\(hours / 24)天前"
+    }
+}

@@ -731,6 +731,18 @@ struct MenuContentView: View {
                 }
                 statsGrid(snapshot: snapshot)
                     .opacity(report.isLastSeen ? 0.55 : 1)
+                if selectedProviderId == "antigravity" {
+                    AntigravityLedgerSectionView()
+                        .onAppear {
+                            AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
+                        }
+                        .onChange(of: snapshot.capturedAt) { _, _ in
+                            AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
+                        }
+                        .onChange(of: snapshot.accountEmail) { _, _ in
+                            AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
+                        }
+                }
             }
             .contextMenu { accountMenuFor(provider) }
             .opacity(animateIn ? 1 : 0)
@@ -742,7 +754,12 @@ struct MenuContentView: View {
         } else if selectedLogin?.isSyncing == true {
             loadingState
         } else {
-            emptyState
+            VStack(spacing: 12) {
+                emptyState
+                if selectedProviderId == "antigravity", !AntigravityAccountLedger.shared.entries.isEmpty {
+                    AntigravityLedgerSectionView()
+                }
+            }
         }
     }
 

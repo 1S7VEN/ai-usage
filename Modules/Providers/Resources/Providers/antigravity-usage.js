@@ -37,29 +37,48 @@ function read(response, context) {
                            (b.remaining.case === 'remainingFraction' && typeof b.remaining.value === 'number' ? b.remaining.value : null);
             if (nested != null && Number.isFinite(nested)) return nested;
         }
+        const pct = typeof b.remainingPercent === 'number' ? b.remainingPercent :
+                    typeof b.remaining_percent === 'number' ? b.remaining_percent : null;
+        if (pct != null && Number.isFinite(pct)) return pct / 100;
+        // Proto3 omits 0.0 float fields while still sending a valid future/non-epoch-zero resetTime.
+        if (b.disabled !== true && date(b.resetTime || b.reset_time) != null) return 0;
         return null;
     };
     const bucketCadence = (b, id) => {
-        const sessionAliases = ['5h', '5-hour', 'five hour', 'five-hour', 'session'];
-        const weeklyAliases = ['weekly', '7d'];
         const rawValues = [];
-        if (typeof b.window === 'string' && b.window.trim()) {
-            rawValues.push(b.window);
-        } else {
-            if (id) rawValues.push(id);
-            if (typeof b.displayName === 'string' && b.displayName.trim()) rawValues.push(b.displayName);
-            if (typeof b.name === 'string' && b.name.trim()) rawValues.push(b.name);
-        }
-        const candidates = [];
+        if (typeof b.window === 'string' && b.window.trim()) rawValues.push(b.window);
+        if (id) rawValues.push(id);
+        if (typeof b.displayName === 'string' && b.displayName.trim()) rawValues.push(b.displayName);
+        if (typeof b.name === 'string' && b.name.trim()) rawValues.push(b.name);
+        const sessionRe = /(?:^|[-_\s])(5h|5-hours?|five[-_\s]hours?|session|300m|18000s)(?:$|[-_\s])/;
+        const weeklyRe = /(?:^|[-_\s])(weekly|1-week|week|7d|7-days?)(?:$|[-_\s])/;
         for (const raw of rawValues) {
             let norm = String(raw).trim().toLowerCase().replace(/_/g, '-');
             if (!norm) continue;
-            candidates.push(norm);
-            if (norm.endsWith(' limit')) candidates.push(norm.slice(0, -' limit'.length).trim());
+            if (norm.endsWith(' limit')) norm = norm.slice(0, -' limit'.length).trim();
+            if (sessionRe.test(norm)) return 'session';
+            if (weeklyRe.test(norm)) return 'weekly';
         }
-        for (const c of candidates) {
-            if (sessionAliases.includes(c) || sessionAliases.some(a => c.endsWith('-' + a))) return 'session';
-            if (weeklyAliases.includes(c) || weeklyAliases.some(a => c.endsWith('-' + a))) return 'weekly';
+        return null;
+    };
+    const resolveCloudPlan = p => {
+        if (!object(p)) return null;
+        if (object(p.paidTier)) {
+            if (typeof p.paidTier.name === 'string' && p.paidTier.name.trim()) return p.paidTier.name.trim();
+            if (typeof p.paidTier.id === 'string' && p.paidTier.id.trim()) return 'PAID';
+        }
+        if (object(p.planInfo) && typeof p.planInfo.planType === 'string' && p.planInfo.planType.trim()) {
+            return p.planInfo.planType.trim();
+        }
+        if (object(p.currentTier)) {
+            if (typeof p.currentTier.name === 'string' && p.currentTier.name.trim()) return p.currentTier.name.trim();
+            if (typeof p.currentTier.id === 'string' && p.currentTier.id.trim()) {
+                const tid = p.currentTier.id.trim();
+                if (tid === 'standard-tier') return 'PAID';
+                if (tid === 'free-tier') return 'FREE';
+                if (tid === 'legacy-tier') return 'LEGACY';
+                return tid;
+            }
         }
         return null;
     };
@@ -118,69 +137,98 @@ function read(response, context) {
     let email = normalizeEmail(cred.email) || normalizeEmail(cred.jwtEmail) || normalizeEmail(cred.topJwtEmail) || normalizeEmail(cred.userEmail);
     let models = null;
 
+    let quotaData = null;
+    const summarySources = [];
+
     // From Google: every step's answer by name. The summary is the pools; the
     // model list is the per-model quotas, and the second states what the first
     // leaves out.
-    const cloud = ['summaryDaily', 'summary', 'modelsDaily', 'models', 'planDaily', 'plan', 'userinfo'].some(k => k in data);
+    const cloud = ['summaryDaily', 'summary', 'modelsDaily', 'models', 'planDaily', 'plan', 'quota', 'userinfo'].some(k => k in data);
     if (cloud) {
         for (const p of [data.plan, data.planDaily]) {
-            if (!plan && object(p)) {
-                plan = (object(p.paidTier) && p.paidTier.name)
-                    || (object(p.currentTier) && p.currentTier.name)
-                    || (object(p.planInfo) && p.planInfo.planType)
-                    || null;
-            }
+            if (!plan && object(p)) plan = resolveCloudPlan(p);
         }
         if (!email && object(data.userinfo)) {
             email = normalizeEmail(data.userinfo.email);
         }
-        models = [data.modelsDaily, data.models].find(m => object(m) && object(m.models))
-            || [data.modelsDaily, data.models].find(object)
+        models = [data.models, data.modelsDaily].find(m => object(m) && object(m.models))
+            || [data.models, data.modelsDaily].find(object)
             || null;
-        data = [data.summaryDaily, data.summary].find(s => Array.isArray(extractGroups(s)))
-            || [data.summaryDaily, data.summary].find(object)
-            || {};
+        if (object(data.quota) && Array.isArray(data.quota.buckets)) {
+            quotaData = data.quota.buckets;
+        }
+        for (const s of [data.summaryDaily, data.summary]) {
+            if (Array.isArray(extractGroups(s))) summarySources.push(s);
+        }
+        data = summarySources[0] || [data.summaryDaily, data.summary].find(object) || {};
+    } else if (Array.isArray(extractGroups(data))) {
+        summarySources.push(data);
     }
 
     const quotas = [];
     const stated = {};
     // The quota summary: { "groups": [{ "buckets": [...] }] }, maybe inside "response", "summary", or "command.data".
-    const groups = extractGroups(data);
-    if (Array.isArray(groups)) {
+    if (summarySources.length > 0) {
         const byId = {};
         let fallbackArgon = null;
+        const considerBucket = (key, b) => {
+            if (!key || !object(b)) return;
+            const newRem = bucketRemaining(b);
+            if (newRem == null) return;
+            if (!(key in byId)) {
+                byId[key] = b;
+                return;
+            }
+            const existing = byId[key];
+            const oldRem = bucketRemaining(existing);
+            const oldReset = date(existing.resetTime || existing.reset_time);
+            const newReset = date(b.resetTime || b.reset_time);
+            if (newRem < oldRem || (newRem === oldRem && oldReset == null && newReset != null)) {
+                byId[key] = b;
+            }
+        };
         const aliasEntries = [];
-        for (const g of groups) {
-            const groupName = object(g) && typeof g.displayName === 'string' ? g.displayName
-                : (object(g) && typeof g.name === 'string' ? g.name : '');
-            const groupLower = groupName.toLowerCase();
-            for (const b of (object(g) && Array.isArray(g.buckets) ? g.buckets : [])) {
-                if (!object(b) || b.disabled === true || bucketRemaining(b) == null) continue;
-                const id = typeof b.bucketId === 'string' ? b.bucketId : typeof b.id === 'string' ? b.id : null;
-                if (id && !(id in byId)) byId[id] = b;
-                const idLower = (id || '').toLowerCase();
-                if (idLower.includes('image')) continue;
-                aliasEntries.push({b, id, idLower, groupLower});
+        for (const src of summarySources) {
+            for (const g of (extractGroups(src) || [])) {
+                const groupName = object(g) && typeof g.displayName === 'string' ? g.displayName
+                    : (object(g) && typeof g.name === 'string' ? g.name : '');
+                const groupLower = groupName.toLowerCase();
+                for (const b of (object(g) && Array.isArray(g.buckets) ? g.buckets : [])) {
+                    if (!object(b) || b.disabled === true || bucketRemaining(b) == null) continue;
+                    const id = typeof b.bucketId === 'string' ? b.bucketId : typeof b.id === 'string' ? b.id : null;
+                    if (id) considerBucket(id, b);
+                    const idLower = (id || '').toLowerCase();
+                    if (idLower.includes('image')) continue;
+                    aliasEntries.push({b, id, idLower, groupLower});
+                }
             }
         }
         for (const entry of aliasEntries) {
             const {b, id, idLower, groupLower} = entry;
             if (idLower.includes('argon') || groupLower.includes('argon')) {
-                if (!fallbackArgon) fallbackArgon = b;
+                if (!fallbackArgon) {
+                    fallbackArgon = b;
+                } else {
+                    const oldRem = bucketRemaining(fallbackArgon);
+                    const newRem = bucketRemaining(b);
+                    const oldReset = date(fallbackArgon.resetTime || fallbackArgon.reset_time);
+                    const newReset = date(b.resetTime || b.reset_time);
+                    if (newRem < oldRem || (newRem === oldRem && oldReset == null && newReset != null)) {
+                        fallbackArgon = b;
+                    }
+                }
                 continue;
             }
             const cadence = bucketCadence(b, id || '');
             if (idLower.includes('3p') || groupLower.includes('claude') || groupLower.includes('gpt')) {
-                if (cadence === 'session' && !('3p-5h' in byId)) byId['3p-5h'] = b;
-                else if (cadence === 'weekly' && !('3p-weekly' in byId)) byId['3p-weekly'] = b;
+                if (cadence === 'session') considerBucket('3p-5h', b);
+                else if (cadence === 'weekly') considerBucket('3p-weekly', b);
             } else if (idLower.includes('gemini') || (groupLower.includes('gemini') && !/\d/.test(groupLower))) {
-                if (cadence === 'session' && !('gemini-5h' in byId)) byId['gemini-5h'] = b;
-                else if (cadence === 'weekly' && !('gemini-weekly' in byId)) byId['gemini-weekly'] = b;
+                if (cadence === 'session') considerBucket('gemini-5h', b);
+                else if (cadence === 'weekly') considerBucket('gemini-weekly', b);
             }
         }
-        if (!('gemini-argon-wtu-weekly' in byId) && fallbackArgon) {
-            byId['gemini-argon-wtu-weekly'] = fallbackArgon;
-        }
+        if (fallbackArgon) considerBucket('gemini-argon-wtu-weekly', fallbackArgon);
         const specs = [['gemini-5h', {type: 'session', windowSeconds: 18000}], ['gemini-weekly', {type: 'weekly', windowSeconds: 604800}],
                        ['3p-5h', {type: 'model', name: 'Claude 5h', windowSeconds: 18000}], ['3p-weekly', {type: 'model', name: 'Claude 7d', windowSeconds: 604800}],
                        ['gemini-argon-wtu-weekly', {type: 'model', name: 'Argon Weekly', windowSeconds: 604800}]];
@@ -195,13 +243,40 @@ function read(response, context) {
             stated[id] = true;
         }
     }
-    // Gemini's pool, when the summary didn't state it: the model list does,
-    // every Gemini model in it sharing one pool, and Argon its own.
-    if (object(models) && object(models.models)) {
-        if (!stated['gemini-5h']) {
-            const gemini = modelQuota(models.models, /gemini/i, 'Gemini 5h', /argon|image/i);
-            if (gemini) quotas.push(gemini);
+    // Gemini's pool, when the summary didn't state it: check retrieveUserQuota and models list.
+    let geminiFromQuota = null;
+    if (Array.isArray(quotaData)) {
+        let bestQuota = null;
+        let bestRem = Infinity;
+        for (const b of quotaData) {
+            if (!object(b) || typeof b.modelId !== 'string') continue;
+            if (!/gemini/i.test(b.modelId) || /argon|image/i.test(b.modelId)) continue;
+            const resetRaw = b.resetTime || b.reset_time;
+            const hasReset = date(resetRaw) != null;
+            const rem = typeof b.remainingFraction === 'number' && Number.isFinite(b.remainingFraction)
+                ? b.remainingFraction
+                : (hasReset ? 0 : null);
+            if (rem == null) continue;
+            if (bestQuota === null || rem < bestRem || (rem === bestRem && date(bestQuota.resetTime) == null && hasReset)) {
+                bestRem = rem;
+                bestQuota = { remainingFraction: rem, resetTime: resetRaw };
+            }
         }
+        if (bestQuota) geminiFromQuota = model('Gemini 5h', bestQuota);
+    }
+    const geminiFromModels = object(models) && object(models.models)
+        ? modelQuota(models.models, /gemini/i, 'Gemini 5h', /argon|image/i)
+        : null;
+    if (!stated['gemini-5h']) {
+        let picked = geminiFromQuota || geminiFromModels;
+        if (geminiFromQuota && geminiFromModels) {
+            picked = (geminiFromQuota.percentRemaining < geminiFromModels.percentRemaining ||
+                (geminiFromQuota.percentRemaining === geminiFromModels.percentRemaining && geminiFromQuota.resetsAt != null && geminiFromModels.resetsAt == null))
+                ? geminiFromQuota : geminiFromModels;
+        }
+        if (picked) quotas.push(picked);
+    }
+    if (object(models) && object(models.models)) {
         const argon = modelQuota(models.models, /argon/i, 'Argon 5h');
         if (argon) quotas.push(argon);
     }
