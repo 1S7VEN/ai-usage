@@ -101,15 +101,15 @@ struct QuotaProgressBar<Fill: ShapeStyle>: View {
     private var glass: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 3)
+                RoundedRectangle(cornerRadius: 3.5)
                     .fill(theme.progressTrack)
-                RoundedRectangle(cornerRadius: 3)
+                RoundedRectangle(cornerRadius: 3.5)
                     .fill(fill)
                     .frame(width: animate ? geo.size.width * fraction : 0)
                     .animation(.spring(response: 0.8, dampingFraction: 0.7).delay(delay + 0.2), value: animate)
             }
         }
-        .frame(height: 5)
+        .frame(height: 7)
     }
 
     private var outlined: some View {

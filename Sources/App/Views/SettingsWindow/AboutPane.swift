@@ -16,8 +16,8 @@ struct AboutPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "About",
-            subtitle: "Version \(appVersion) (\(appBuild))"
+            title: "关于 AI用量",
+            subtitle: "版本 \(appVersion) (\(appBuild))"
         ) {
             VStack(spacing: 14) {
                 Image("AppLogo")
@@ -25,25 +25,25 @@ struct AboutPane: View {
                     .interpolation(.high)
                     .scaledToFit()
                     .frame(width: 76, height: 76)
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                 VStack(spacing: 4) {
-                    Text("ClaudeBar")
+                    Text("AI用量")
                         .font(theme.font(size: 20, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
 
-                    Text("One menu bar for every AI coding assistant quota.")
+                    Text("一站式 macOS 菜单栏 AI 额度与用量监控")
                         .font(theme.font(size: 12, weight: .medium))
                         .foregroundStyle(theme.textSecondary)
                         .multilineTextAlignment(.center)
                 }
 
-                Link(destination: URL(string: "https://github.com/tddworks/claudebar")!) {
+                Link(destination: URL(string: "https://github.com/1S7VEN/ai-usage")!) {
                     HStack(spacing: 6) {
                         Image(systemName: "link")
                             .font(.system(size: 11, weight: .semibold))
 
-                        Text("View on GitHub")
+                        Text("查看 GitHub 仓库")
                             .font(theme.font(size: 11, weight: .semibold))
 
                         Image(systemName: "arrow.up.right")
@@ -56,7 +56,7 @@ struct AboutPane: View {
                 }
                 .buttonStyle(.plain)
 
-                Text("Report issues or contribute on GitHub")
+                Text("基于 tddworks/ClaudeBar (Apache-2.0) 定制")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             }

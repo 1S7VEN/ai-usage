@@ -1,0 +1,81 @@
+name: Build AI用量 (macOS)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build AI用量 (arm64 Release)
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Cache Tuist dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/Library/Caches/tuist
+            Tuist/.build
+          key: tuist-v1-${{ runner.os }}-${{ hashFiles('Tuist/Package.swift', 'Tuist.swift', 'App/Project.swift', 'Workspace.swift', 'Package.swift') }}
+          restore-keys: |
+            tuist-v1-${{ runner.os }}-
+
+      - name: Install Tuist
+        run: |
+          brew update --quiet
+          brew install --cask tuist
+          tuist version
+
+      - name: Install Dependencies
+        run: tuist install
+
+      - name: Generate Project
+        run: |
+          tuist generate --no-open
+          ./scripts/fix-swiftterm-metal.sh
+
+      - name: Build Release (arm64)
+        run: |
+          xcodebuild build \
+            -scheme ClaudeBar \
+            -workspace ClaudeBar.xcworkspace \
+            -destination 'platform=macOS,arch=arm64' \
+            -configuration Release \
+            -derivedDataPath .derivedData \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_ALLOWED=YES
+
+      - name: Package AI用量.app
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          cp -R ".derivedData/Build/Products/Release/ClaudeBar.app" "dist/AI用量.app"
+
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "dist/AI用量.app/Contents/Info.plist")
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "dist/AI用量.app/Contents/Info.plist")
+          echo "CFBundleDisplayName=$DISPLAY_NAME"
+          echo "CFBundleIdentifier=$BUNDLE_ID"
+          test "$DISPLAY_NAME" = "AI用量"
+          test "$BUNDLE_ID" = "com.one7.ai-usage"
+
+          codesign --force --deep --sign - "dist/AI用量.app"
+          codesign --verify --deep --strict --verbose=2 "dist/AI用量.app"
+
+          ditto -c -k --sequesterRsrc --keepParent "dist/AI用量.app" "dist/AI-Usage-macOS-arm64.zip"
+          ls -lh "dist/AI-Usage-macOS-arm64.zip"
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Usage-macOS-arm64
+          path: dist/AI-Usage-macOS-arm64.zip
+          retention-days: 30
+          if-no-files-found: error

@@ -207,18 +207,18 @@ enum AppTheme {
         scheme == .dark
             ? LinearGradient(
                 colors: [
-                    purpleDeep(for: scheme),
-                    purpleVibrant(for: scheme),
-                    pinkHot(for: scheme).opacity(0.8)
+                    Color(red: 0.043, green: 0.063, blue: 0.106),
+                    Color(red: 0.059, green: 0.090, blue: 0.165),
+                    Color(red: 0.067, green: 0.110, blue: 0.188)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
             : LinearGradient(
                 colors: [
-                    Color(red: 0.98, green: 0.96, blue: 1.0),
-                    Color(red: 0.95, green: 0.92, blue: 0.98),
-                    Color(red: 0.98, green: 0.94, blue: 0.97)
+                    Color(red: 0.973, green: 0.980, blue: 0.988),
+                    Color(red: 0.945, green: 0.961, blue: 0.976),
+                    Color(red: 0.925, green: 0.949, blue: 0.973)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -249,7 +249,10 @@ enum AppTheme {
     /// Accent gradient for highlights
     static func accentGradient(for scheme: ColorScheme) -> LinearGradient {
         LinearGradient(
-            colors: [coralAccent(for: scheme), pinkHot(for: scheme)],
+            colors: [
+                Color(red: 0.133, green: 0.827, blue: 0.651),
+                Color(red: 0.220, green: 0.741, blue: 0.973)
+            ],
             startPoint: .leading,
             endPoint: .trailing
         )
@@ -272,16 +275,16 @@ enum AppTheme {
         scheme == .dark
             ? LinearGradient(
                 colors: [
-                    magentaSoft(for: scheme).opacity(0.6),
-                    pinkHot(for: scheme).opacity(0.4)
+                    Color(red: 0.220, green: 0.741, blue: 0.973).opacity(0.32),
+                    Color(red: 0.388, green: 0.400, blue: 0.945).opacity(0.22)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
             : LinearGradient(
                 colors: [
-                    purpleVibrant(for: scheme).opacity(0.15),
-                    pinkHot(for: scheme).opacity(0.12)
+                    Color(red: 0.051, green: 0.580, blue: 0.533).opacity(0.18),
+                    Color(red: 0.008, green: 0.518, blue: 0.780).opacity(0.12)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -303,25 +306,35 @@ enum AppTheme {
 
     // Legacy static gradients
     static let backgroundGradient = LinearGradient(
-        colors: [purpleDeep, purpleVibrant, pinkHot.opacity(0.8)],
+        colors: [
+            Color(red: 0.043, green: 0.063, blue: 0.106),
+            Color(red: 0.059, green: 0.090, blue: 0.165),
+            Color(red: 0.067, green: 0.110, blue: 0.188)
+        ],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
 
     static let cardGradient = LinearGradient(
-        colors: [Color.white.opacity(0.18), Color.white.opacity(0.08)],
+        colors: [Color.white.opacity(0.10), Color.white.opacity(0.04)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
 
     static let accentGradient = LinearGradient(
-        colors: [coralAccent, pinkHot],
+        colors: [
+            Color(red: 0.133, green: 0.827, blue: 0.651),
+            Color(red: 0.220, green: 0.741, blue: 0.973)
+        ],
         startPoint: .leading,
         endPoint: .trailing
     )
 
     static let pillGradient = LinearGradient(
-        colors: [magentaSoft.opacity(0.6), pinkHot.opacity(0.4)],
+        colors: [
+            Color(red: 0.220, green: 0.741, blue: 0.973).opacity(0.32),
+            Color(red: 0.388, green: 0.400, blue: 0.945).opacity(0.22)
+        ],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )

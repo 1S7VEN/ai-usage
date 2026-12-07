@@ -15,7 +15,7 @@ struct ThemeBackdrop: View {
     }
 }
 
-/// Two soft purple and pink glows behind the cards.
+/// Two soft cyan and emerald ambient glows behind the cards.
 struct GlowOrbs: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -26,7 +26,7 @@ struct GlowOrbs: View {
                     .fill(
                         RadialGradient(
                             colors: [
-                                BaseTheme.purpleVibrant.opacity(colorScheme == .dark ? 0.4 : 0.15),
+                                Color(red: 0.133, green: 0.827, blue: 0.651).opacity(colorScheme == .dark ? 0.24 : 0.12),
                                 Color.clear
                             ],
                             center: .center,
@@ -42,7 +42,7 @@ struct GlowOrbs: View {
                     .fill(
                         RadialGradient(
                             colors: [
-                                BaseTheme.pinkHot.opacity(colorScheme == .dark ? 0.35 : 0.12),
+                                Color(red: 0.220, green: 0.741, blue: 0.973).opacity(colorScheme == .dark ? 0.22 : 0.12),
                                 Color.clear
                             ],
                             center: .center,

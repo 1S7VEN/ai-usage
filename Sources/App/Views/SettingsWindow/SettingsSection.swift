@@ -25,36 +25,36 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .appearance: "Appearance"
-        case .menuBar: "Menu Bar"
-        case .providers: "Providers"
-        case .syncAlerts: "Sync & Alerts"
+        case .general: "通用"
+        case .appearance: "外观"
+        case .menuBar: "菜单栏"
+        case .providers: "服务商"
+        case .syncAlerts: "同步与提醒"
         case .hooks: "Hooks"
-        case .localAPI: "Local API"
-        case .notify: "Notify!"
-        case .leaderboard: "Leaderboard"
-        case .updates: "Updates"
-        case .logs: "Logs"
-        case .about: "About"
+        case .localAPI: "本地 API"
+        case .notify: "推送通知"
+        case .leaderboard: "排行榜"
+        case .updates: "更新"
+        case .logs: "日志"
+        case .about: "关于"
         }
     }
 
     /// Keywords beyond the title that the settings search matches against.
     var searchKeywords: [String] {
         switch self {
-        case .general: ["launch", "login", "overview", "daily usage", "burn rate", "pace", "forecast", "run out"]
-        case .appearance: ["theme", "dark", "light", "cli", "christmas", "import", "color", "contrast", "status", "high contrast", "native", "icon", "monochrome", "grayscale"]
-        case .menuBar: ["percentage", "duration", "quota display", "stacked", "status bar", "account", "email", "label"]
-        case .providers: ["claude", "codex", "gemini", "copilot", "zai", "bedrock", "kimi", "minimax", "enable"]
-        case .syncAlerts: ["background", "refresh", "interval", "notification", "alert", "quota alert", "percent", "webhook", "slack", "json", "status alert"]
-        case .hooks: ["claude code", "session", "install"]
-        case .localAPI: ["mcp", "model context protocol", "localhost", "127.0.0.1", "server", "port", "api", "agent", "curl"]
-        case .notify: ["iphone", "phone", "lock screen", "live activity", "widget", "gauge", "push", "device"]
-        case .leaderboard: ["rank", "username", "tokens", "share", "board", "compete", "hide", "disable", "turn off", "pause", "opt out"]
-        case .updates: ["sparkle", "beta", "version", "check"]
-        case .logs: ["log file", "debug", "report"]
-        case .about: ["version", "github", "license"]
+        case .general: ["general", "launch", "login", "overview", "daily usage", "burn rate", "pace", "forecast", "run out", "开机", "启动", "总览", "预测"]
+        case .appearance: ["appearance", "theme", "dark", "light", "cli", "christmas", "import", "color", "contrast", "status", "high contrast", "native", "icon", "monochrome", "grayscale", "主题", "配色", "图标", "字号", "标题"]
+        case .menuBar: ["menu bar", "percentage", "duration", "quota display", "stacked", "status bar", "account", "email", "label", "百分比", "倒计时", "账号"]
+        case .providers: ["providers", "claude", "codex", "gemini", "copilot", "zai", "bedrock", "kimi", "minimax", "antigravity", "enable", "服务商"]
+        case .syncAlerts: ["sync", "alerts", "background", "refresh", "interval", "notification", "alert", "quota alert", "percent", "webhook", "slack", "json", "status alert", "刷新", "告警", "通知"]
+        case .hooks: ["hooks", "claude code", "session", "install", "会话"]
+        case .localAPI: ["local api", "mcp", "model context protocol", "localhost", "127.0.0.1", "server", "port", "api", "agent", "curl", "接口"]
+        case .notify: ["notify", "iphone", "phone", "lock screen", "live activity", "widget", "gauge", "push", "device", "灵动岛", "推送"]
+        case .leaderboard: ["leaderboard", "rank", "username", "tokens", "share", "board", "compete", "hide", "disable", "turn off", "pause", "opt out", "排行"]
+        case .updates: ["updates", "sparkle", "beta", "version", "check", "版本", "更新"]
+        case .logs: ["logs", "log file", "debug", "report", "日志", "调试"]
+        case .about: ["about", "version", "github", "license", "关于", "仓库"]
         }
     }
 
@@ -97,9 +97,9 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .app: "App"
-        case .monitoring: "Monitoring"
-        case .system: "System"
+        case .app: "应用"
+        case .monitoring: "监控"
+        case .system: "系统"
         }
     }
 

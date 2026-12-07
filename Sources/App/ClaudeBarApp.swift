@@ -121,7 +121,7 @@ struct ClaudeBarApp: App {
     init() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        AppLog.ui.info("ClaudeBar v\(version) (\(build)) initializing...")
+        AppLog.ui.info("AI用量 v\(version) (\(build)) initializing...")
 
         // Every module's settings, in ~/.claudebar/settings.json; the App's own
         // are AppSettings', in the same file.
@@ -291,7 +291,7 @@ struct ClaudeBarApp: App {
         // Note: Notification permission is requested in onAppear, not here
         // Menu bar apps need the run loop to be active before requesting permissions
 
-        AppLog.ui.info("ClaudeBar initialization complete")
+        AppLog.ui.info("AI用量 initialization complete")
     }
 
     /// App settings for theme
@@ -486,7 +486,7 @@ struct ClaudeBarApp: App {
         // Standalone Settings window (opened from the popover's gear button).
         // Hidden title bar: the sidebar runs the full window height and the
         // traffic lights overlay its top — see SettingsWindowView.
-        Window("ClaudeBar Settings", id: "settings") {
+        Window("AI用量 设置", id: "settings") {
             Group {
                 #if ENABLE_SPARKLE
                 SettingsWindowView(monitor: monitor, notifyDriver: notifyDriver, leaderboard: leaderboard, onHookSettingsChanged: { enabled in

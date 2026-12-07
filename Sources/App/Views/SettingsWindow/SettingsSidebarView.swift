@@ -52,12 +52,12 @@ struct SettingsSidebarView: View {
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .frame(width: 20, height: 20)
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
+                    .frame(width: 22, height: 22)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-                Text("ClaudeBar")
-                    .font(theme.font(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.textSecondary)
+                Text("AI用量")
+                    .font(theme.font(size: 14, weight: .bold))
+                    .foregroundStyle(theme.textPrimary)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 8)

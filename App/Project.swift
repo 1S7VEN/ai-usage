@@ -10,7 +10,7 @@ func appModule(_ name: String, dependencies: [TargetDependency]) -> [Target] {
             name: name,
             destinations: .macOS,
             product: .staticFramework,
-            bundleId: "com.tddworks.claudebar.\(name.lowercased())",
+            bundleId: "com.one7.ai-usage.\(name.lowercased())",
             deploymentTargets: .macOS("15.0"),
             sources: ["../Sources/Modules/\(name)/Sources/**"],
             dependencies: dependencies + [.external(name: "Mockable")],
@@ -20,7 +20,7 @@ func appModule(_ name: String, dependencies: [TargetDependency]) -> [Target] {
             name: "\(name)Tests",
             destinations: .macOS,
             product: .unitTests,
-            bundleId: "com.tddworks.claudebar.\(name.lowercased())-tests",
+            bundleId: "com.one7.ai-usage.\(name.lowercased())-tests",
             deploymentTargets: .macOS("15.0"),
             sources: ["../Sources/Modules/\(name)/Tests/**"],
             dependencies: [.target(name: name)] + dependencies + [.external(name: "Mockable")],
@@ -85,7 +85,7 @@ let project = Project(
             name: "ClaudeBar",
             destinations: .macOS,
             product: .app,
-            bundleId: "com.tddworks.claudebar",
+            bundleId: "com.one7.ai-usage",
             deploymentTargets: .macOS("15.0"),
             infoPlist: .file(path: "../Sources/App/Info.plist"),
             sources: ["../Sources/App/**"],
@@ -116,18 +116,16 @@ let project = Project(
                     "ENABLE_PREVIEWS": "YES",
                     "CODE_SIGN_IDENTITY": "-",
                     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
-                    "PRODUCT_BUNDLE_IDENTIFIER": "com.tddworks.claudebar",
+                    "PRODUCT_BUNDLE_IDENTIFIER": "com.one7.ai-usage",
                 ],
                 debug: [
-                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DEBUG ENABLE_SPARKLE",
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DEBUG",
                     // A dev or test copy must never share the installed app's
-                    // bundle ID: Sparkle's installer watches only the first
-                    // running app with it, so a running debug build can break
-                    // the installed app's update handshake (issue #450).
-                    "PRODUCT_BUNDLE_IDENTIFIER": "com.tddworks.claudebar.debug",
+                    // bundle ID.
+                    "PRODUCT_BUNDLE_IDENTIFIER": "com.one7.ai-usage.debug",
                 ],
                 release: [
-                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "ENABLE_SPARKLE",
+                    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "",
                 ]
             )
         ),
@@ -137,7 +135,7 @@ let project = Project(
             name: "AppTests",
             destinations: .macOS,
             product: .unitTests,
-            bundleId: "com.tddworks.claudebar.app-tests",
+            bundleId: "com.one7.ai-usage.app-tests",
             deploymentTargets: .macOS("15.0"),
             sources: ["../Tests/AppTests/**"],
             dependencies: [
@@ -150,7 +148,7 @@ let project = Project(
             name: "AcceptanceTests",
             destinations: .macOS,
             product: .unitTests,
-            bundleId: "com.tddworks.claudebar.acceptance-tests",
+            bundleId: "com.one7.ai-usage.acceptance-tests",
             deploymentTargets: .macOS("15.0"),
             sources: ["../Tests/AcceptanceTests/**"],
             dependencies: [

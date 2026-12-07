@@ -6,7 +6,7 @@ import Foundation
 /// What they typed is kept as typed; the rule applies when it is shown, so a
 /// later rule never rewrites their settings file.
 public struct PopoverTitle: Sendable, Equatable {
-    public static let productName = "ClaudeBar"
+    public static let productName = "AI用量"
     public static let maxLength = 24
 
     /// The text as the person typed it, `""` when never set.

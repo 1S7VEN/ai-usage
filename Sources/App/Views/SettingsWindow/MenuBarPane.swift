@@ -15,9 +15,9 @@ struct MenuBarPane: View {
     }
 
     var body: some View {
-        SettingsPane(title: "Menu Bar", subtitle: "Choose what appears in your menu bar.") {
+        SettingsPane(title: "菜单栏", subtitle: "自定义菜单栏顶部显示的额度与状态信息。") {
             SettingsCard {
-                SettingsFieldLabel(text: "QUOTA DISPLAY")
+                SettingsFieldLabel(text: "额度展示方式")
                     .padding(.bottom, 8)
                 HStack(spacing: 8) {
                     ForEach(UsageDisplayMode.allCases, id: \.rawValue) { mode in
@@ -27,25 +27,25 @@ struct MenuBarPane: View {
                     }
                 }
                 SettingsRowDivider()
-                SettingsRow(title: "Show Percentage in Menu Bar", subtitle: "Live quota usage for each selected provider.") {
+                SettingsRow(title: "在菜单栏显示百分比", subtitle: "为已选服务商实时展示剩余或已用百分比。") {
                     SettingsSwitch(isOn: $settings.menuBarPercentageEnabled)
                 }
                 SettingsRowDivider()
-                SettingsRow(title: "Show Duration in Menu Bar", subtitle: "Time until each quota window resets.") {
+                SettingsRow(title: "在菜单栏显示重置倒计时", subtitle: "显示距离各配额周期重置的剩余时间。") {
                     SettingsSwitch(isOn: $settings.menuBarDurationEnabled)
                 }
                 SettingsRowDivider()
-                SettingsRow(title: "Show Provider Logo", subtitle: "Start the readout with the provider's logo, even when it's the only one.") {
+                SettingsRow(title: "显示服务商图标", subtitle: "即使只显示一个服务商，也在数字前显示对应图标。") {
                     SettingsSwitch(isOn: $settings.menuBarProviderLogoEnabled)
                         .accessibilityLabel("Show Provider Logo")
                 }
                 SettingsRowDivider()
-                SettingsRow(title: "Show Names for Multiple Accounts", subtitle: "Show account names beside provider icons when the same provider has more than one enabled account. Single accounts do not show a name.") {
+                SettingsRow(title: "多账号时显示账号名", subtitle: "同一服务商启用多个账号时，在图标旁区分显示账号名称。") {
                     SettingsSwitch(isOn: $settings.menuBarAccountLabelsEnabled)
                         .accessibilityLabel("Show Names for Multiple Accounts")
                 }
                 SettingsRowDivider()
-                SettingsRow(title: "Hide Account Emails", subtitle: "Mask emails as s•••@g•••.com in the menu bar and popover. The eye beside the account does the same.") {
+                SettingsRow(title: "隐藏账号邮箱", subtitle: "在菜单栏与弹窗中将邮箱脱敏显示为 s•••@g•••.com。") {
                     SettingsSwitch(isOn: $settings.hideAccountEmail)
                         .accessibilityLabel("Hide Account Emails")
                 }

@@ -22,7 +22,7 @@ struct UpdatesPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Updates",
+            title: "版本更新",
             subtitle: status.summary
         ) {
             #if ENABLE_SPARKLE
@@ -39,13 +39,34 @@ struct UpdatesPane: View {
 
     private var unavailableCard: some View {
         SettingsCard {
-            HStack(spacing: 6) {
-                Image(systemName: "hammer.fill")
-                    .font(.system(size: 10))
-                Text("Updates unavailable in debug builds")
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.branch")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(theme.accentPrimary)
+                    Text("本定制构建已关闭上游 Sparkle 自动更新")
+                        .font(theme.font(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.textPrimary)
+                }
+
+                Text("新版可通过 GitHub 仓库 1S7VEN/ai-usage 的 Actions 构建或 Release 获取。")
                     .font(theme.font(size: 11, weight: .medium))
+                    .foregroundStyle(theme.textSecondary)
+
+                Link(destination: URL(string: "https://github.com/1S7VEN/ai-usage/actions")!) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("打开 GitHub Actions")
+                            .font(theme.font(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(theme.accentGradient))
+                }
+                .buttonStyle(.plain)
             }
-            .foregroundStyle(theme.textTertiary)
         }
     }
 

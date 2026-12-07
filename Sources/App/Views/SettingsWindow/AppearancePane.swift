@@ -10,11 +10,11 @@ struct AppearancePane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Appearance",
-            subtitle: "Themes apply across the popover, menu bar, and this window."
+            title: "外观",
+            subtitle: "主题与外观设置会同时应用到弹窗、菜单栏和设置窗口。"
         ) {
             SettingsCard {
-                SettingsFieldLabel(text: "THEME")
+                SettingsFieldLabel(text: "主题")
                     .padding(.bottom, 10)
 
                 LazyVGrid(columns: [
@@ -71,8 +71,8 @@ struct AppearancePane: View {
 
             SettingsCard {
                 SettingsRow(
-                    title: "Popover Title",
-                    subtitle: "The name at the top of the popover. Leave blank for \(PopoverTitle.productName)."
+                    title: "弹窗标题",
+                    subtitle: "显示在弹窗顶部的名称，留空默认显示「\(PopoverTitle.productName)」。"
                 ) {
                     HStack(spacing: 8) {
                         SettingsTextField(
@@ -86,7 +86,7 @@ struct AppearancePane: View {
                         .accessibilityLabel("Popover Title")
 
                         if !settings.popoverTitle.isDefault {
-                            Button("Reset") {
+                            Button("重置") {
                                 settings.popoverTitle = PopoverTitle("")
                             }
                             .buttonStyle(.plain)
@@ -99,8 +99,8 @@ struct AppearancePane: View {
 
             SettingsCard {
                 SettingsRow(
-                    title: "Popover Text Size",
-                    subtitle: "Scale every label in the menu bar popover. The popover widens to fit."
+                    title: "弹窗字号",
+                    subtitle: "整体缩放菜单栏弹窗中的文字与标签，窗口宽度会自动适配。"
                 ) {
                     SettingsSegmentedControl(
                         options: PopoverTextSize.allCases,
@@ -112,8 +112,8 @@ struct AppearancePane: View {
 
             SettingsCard {
                 SettingsRow(
-                    title: "Native menu bar icons",
-                    subtitle: "Monochrome provider icons adapt to light and dark menu bars. Usage colors stay the same."
+                    title: "原生菜单栏图标",
+                    subtitle: "使用随深浅色菜单栏自动适配的单色服务商图标，用量状态色保持不变。"
                 ) {
                     SettingsSwitch(isOn: $settings.nativeMenuBarIconsEnabled)
                 }

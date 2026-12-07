@@ -13,13 +13,13 @@ struct GeneralPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "General",
-            subtitle: "Startup behavior and core app preferences."
+            title: "通用",
+            subtitle: "启动行为与核心应用偏好设置。"
         ) {
             SettingsCard {
                 SettingsRow(
-                    title: "Launch at Login",
-                    subtitle: "Start ClaudeBar automatically when you sign in to your Mac."
+                    title: "登录时启动",
+                    subtitle: "登录 macOS 时自动启动 AI用量。"
                 ) {
                     SettingsSwitch(isOn: $settings.launchAtLogin)
                 }
@@ -27,12 +27,12 @@ struct GeneralPane: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Open On",
-                    subtitle: "Where the popover lands each time it opens."
+                    title: "打开默认页面",
+                    subtitle: "每次点击菜单栏图标时默认展示的页面。"
                 ) {
                     SettingsSegmentedControl(
                         options: PopoverOpensOn.allCases,
-                        label: { $0 == .all ? "All" : "Where I Left It" },
+                        label: { $0 == .all ? "总览" : "上次位置" },
                         selection: $settings.popoverOpensOn
                     )
                 }

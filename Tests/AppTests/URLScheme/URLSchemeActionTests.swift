@@ -87,7 +87,7 @@ struct URLSchemeActionTests {
     func `should read back the link a resting product's notice opens`() {
         let link = URLSchemeAction.showAnywayLink(provider: "claude")
 
-        #expect(link.absoluteString == "claudebar://show-anyway?provider=claude")
+        #expect(link.absoluteString == "aiusage://show-anyway?provider=claude")
         #expect(URLSchemeAction(url: link) == .showAnyway(provider: "claude"))
     }
 

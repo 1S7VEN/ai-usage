@@ -136,7 +136,7 @@ struct SettingsWindowView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(theme.textTertiary)
 
-            TextField("Search settings…", text: $searchText)
+            TextField("搜索设置…", text: $searchText)
                 .textFieldStyle(.plain)
                 .font(theme.font(size: 12, weight: .medium))
                 .foregroundStyle(theme.textPrimary)

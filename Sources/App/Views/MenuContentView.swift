@@ -364,7 +364,7 @@ struct MenuContentView: View {
         }
         let index = tabs.firstIndex { $0.contains(selectedProviderId) } ?? 0
         return ScoreLine(
-            providerName: tabs.indices.contains(index) ? settings.shown(tabs[index].name) : "ClaudeBar",
+            providerName: tabs.indices.contains(index) ? settings.shown(tabs[index].name) : "AI用量",
             status: statusText,
             quotas: selectedLogin?.snapshot?.quotas ?? [],
             tab: index + 1
@@ -406,12 +406,12 @@ struct MenuContentView: View {
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                         .frame(width: 38, height: 38)
-                        .clipShape(Circle())
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
-                            Circle()
-                                .stroke(theme.accentPrimary.opacity(0.3), lineWidth: 2)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(theme.accentPrimary.opacity(0.35), lineWidth: 1.5)
                         )
-                        .shadow(color: theme.accentPrimary.opacity(0.15), radius: 3, y: 1)
+                        .shadow(color: theme.accentPrimary.opacity(0.18), radius: 4, y: 1)
                 } else {
                     ProviderIconView(providerId: selectedProviderId, size: 38)
                 }
@@ -456,7 +456,7 @@ struct MenuContentView: View {
             // too: its status word is in the score line.
             if theme.headerStyle == .scoreLine {
                 QuestionBlockButton(isSyncing: isCurrentlyRefreshing, action: refreshNow)
-                    .help("Refresh")
+                    .help("刷新")
             } else if showsLeaderboard {
                 leaderboardBadge
             } else {
@@ -466,7 +466,7 @@ struct MenuContentView: View {
     }
 
     private var headerSubtitle: String {
-        theme.tagline ?? "AI Usage Monitor"
+        theme.tagline ?? "AI 配额与用量监控"
     }
 
     /// What the header pill says — the monitor's word for the selected tab.
@@ -535,7 +535,7 @@ struct MenuContentView: View {
             return "Update available: v\(version)"
         }
         #endif
-        return "Settings (⌘,)"
+        return "设置 (⌘,)"
     }
 
     // MARK: - Provider Pills
@@ -562,11 +562,11 @@ struct MenuContentView: View {
                 // about every provider, then a pill per provider.
                 if overview.isOffered {
                     AllProvidersPill(isSelected: showsAll) { page = .all }
-                        .help("All providers (⌘0)")
+                        .help("全部服务商 (⌘0)")
                 }
                 if leaderboard.membership.isOn {
                     LeaderboardPill(isSelected: showsLeaderboard) { page = .leaderboard }
-                        .help("Leaderboard")
+                        .help("排行榜")
                 }
                 if overview.isOffered || leaderboard.membership.isOn {
                     PillDivider()
@@ -877,10 +877,10 @@ struct MenuContentView: View {
             Image(systemName: "pause.circle")
                 .foregroundStyle(theme.textTertiary)
             VStack(alignment: .leading, spacing: 1) {
-                Text("All logins paused")
+                Text("所有账号已暂停")
                     .popoverFont(12, weight: .semibold)
                     .foregroundStyle(theme.textSecondary)
-                Text("\(settings.shown(tab.name)) is on, but nothing is being fetched.")
+                Text("\(settings.shown(tab.name)) 已开启，但当前暂停拉取。")
                     .popoverFont(10)
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1456,13 +1456,13 @@ struct MenuContentView: View {
             // Refresh Button — always here, a ? block in the header or not.
             WrappedActionButton(
                 icon: isCurrentlyRefreshing ? "arrow.trianglehead.2.counterclockwise.rotate.90" : "arrow.clockwise",
-                label: isCurrentlyRefreshing ? "Syncing" : "Refresh",
+                label: isCurrentlyRefreshing ? "同步中" : "刷新",
                 gradient: theme.accentGradient,
                 isLoading: isCurrentlyRefreshing,
                 action: refreshNow
             )
             .keyboardShortcut("r")
-            .help("Refresh (⌘R)")
+            .help("刷新 (⌘R)")
 
             Spacer()
 
@@ -1535,7 +1535,7 @@ struct MenuContentView: View {
             }
             .buttonStyle(.plain)
             .surface(.control)
-            .help("Quit ClaudeBar (⌘Q)")
+            .help("退出 AI用量 (⌘Q)")
             .keyboardShortcut("q")
         }
         .opacity(animateIn ? 1 : 0)
@@ -1630,7 +1630,7 @@ struct AllProvidersPill: View {
     let action: () -> Void
 
     var body: some View {
-        ProviderPill(providerId: "all", providerName: "All", isSelected: isSelected, hasData: true,
+        ProviderPill(providerId: "all", providerName: "总览", isSelected: isSelected, hasData: true,
                      symbol: "square.grid.2x2.fill", action: action)
     }
 }

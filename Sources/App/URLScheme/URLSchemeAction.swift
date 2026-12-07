@@ -19,7 +19,8 @@ enum URLSchemeAction: Equatable, Sendable {
     /// *Rest when empty* — draw a resting `provider` as usual, one click.
     case showAnyway(provider: String)
 
-    static let scheme = "claudebar"
+    static let scheme = "aiusage"
+    private static let supportedSchemes = ["aiusage", "claudebar"]
 
     private static let plain: [String: URLSchemeAction] = ["open": .open, "refresh": .refresh, "settings": .settings]
 
@@ -37,9 +38,11 @@ enum URLSchemeAction: Equatable, Sendable {
     init?(url: URL) {
         let string = url.absoluteString
         let lowered = string.lowercased()
-        for (name, action) in Self.plain where ["\(Self.scheme)://\(name)", "\(Self.scheme):///\(name)"].contains(lowered) {
-            self = action
-            return
+        for s in Self.supportedSchemes {
+            for (name, action) in Self.plain where ["\(s)://\(name)", "\(s):///\(name)"].contains(lowered) {
+                self = action
+                return
+            }
         }
         guard let parameterised = Self.use(string) ?? Self.showAnyway(string) else { return nil }
         self = parameterised
@@ -47,7 +50,7 @@ enum URLSchemeAction: Equatable, Sendable {
 
     /// `claudebar://use?provider=<id>&account=<name>`, and nothing more.
     private static func use(_ string: String) -> URLSchemeAction? {
-        let prefixes = ["\(scheme)://use?", "\(scheme):///use?"]
+        let prefixes = supportedSchemes.flatMap { ["\($0)://use?", "\($0):///use?"] }
         guard let prefix = prefixes.first(where: { string.lowercased().hasPrefix($0) }),
               !string.contains("#"),
               let items = URLComponents(string: "x:?" + string.dropFirst(prefix.count))?.queryItems,
@@ -77,7 +80,7 @@ enum URLSchemeAction: Equatable, Sendable {
     /// custom and extension ids differ, so only the unsafe is refused; the
     /// handler resolves the name against the registered products.
     private static func showAnyway(_ string: String) -> URLSchemeAction? {
-        let prefixes = ["\(scheme)://show-anyway?", "\(scheme):///show-anyway?"]
+        let prefixes = supportedSchemes.flatMap { ["\($0)://show-anyway?", "\($0):///show-anyway?"] }
         guard let prefix = prefixes.first(where: { string.lowercased().hasPrefix($0) }),
               !string.contains("#"),
               let items = URLComponents(string: "x:?" + string.dropFirst(prefix.count))?.queryItems,

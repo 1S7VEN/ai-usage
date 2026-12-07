@@ -6,14 +6,14 @@ import Quotas
 struct PopoverTitleTests {
 
     @Test
-    func `should say ClaudeBar when the person never named it`() {
-        #expect(PopoverTitle("").shown == "ClaudeBar")
+    func `should say AI用量 when the person never named it`() {
+        #expect(PopoverTitle("").shown == "AI用量")
         #expect(PopoverTitle("").isDefault)
     }
 
     @Test
-    func `should say ClaudeBar when the name is only spaces`() {
-        #expect(PopoverTitle("   \n ").shown == "ClaudeBar")
+    func `should say AI用量 when the name is only spaces`() {
+        #expect(PopoverTitle("   \n ").shown == "AI用量")
         #expect(PopoverTitle("   \n ").isDefault)
     }
 
