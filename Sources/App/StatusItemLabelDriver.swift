@@ -312,8 +312,13 @@ final class StatusItemLabelDriver {
             showsSessionGlyph = true
         }
 
+        let isSingleReadout = content.additionalLabels.isEmpty
         var primary: [NSImage] = []
-        if let providerId = content.primaryProviderId {
+        if isSingleReadout {
+            if content.label == nil || content.primaryProviderId != nil {
+                primary.append(usageWordmarkImage(dark: content.isDarkAppearance))
+            }
+        } else if let providerId = content.primaryProviderId {
             primary.append(providerIcon(for: providerId, native: content.nativeMenuBarIconsEnabled, dark: content.isDarkAppearance))
         }
 
@@ -327,7 +332,7 @@ final class StatusItemLabelDriver {
         }
         parts += content.primaryIsResting ? primary.map(dimmed) : primary
 
-        if content.label == nil, showsStatusIcon(hasLabel: false, showsLogo: content.primaryProviderId != nil) {
+        if !isSingleReadout, content.label == nil, showsStatusIcon(hasLabel: false, showsLogo: content.primaryProviderId != nil) {
             if let symbolName = statusIconSymbol(
                 theme: theme, status: content.fallbackStatus, besideSessionGlyph: showsSessionGlyph
             ) {
@@ -430,6 +435,26 @@ final class StatusItemLabelDriver {
         }
         icon.isTemplate = false
         return icon
+    }
+
+    /// Renders the crisp menu-bar wordmark "Usage" in adaptive menu-bar ink
+    /// (white on dark menu bar, black on light menu bar), matching the 12pt
+    /// semibold typography of `StatusBarPercentageImageRenderer`.
+    static func usageWordmarkImage(dark: Bool) -> NSImage {
+        let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        let color: NSColor = dark ? .white : .black
+        let attributed = NSAttributedString(string: "Usage", attributes: [
+            .font: font,
+            .foregroundColor: color,
+        ])
+        let textSize = attributed.size()
+        let imageSize = NSSize(width: ceil(textSize.width), height: ceil(textSize.height))
+        let image = NSImage(size: imageSize, flipped: false) { _ in
+            attributed.draw(at: .zero)
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 
     /// The glyph shown while a Claude Code session is working.

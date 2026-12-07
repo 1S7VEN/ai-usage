@@ -80,9 +80,10 @@ struct MenuBarNativeIconsTests {
         let colored = try pixels(StatusItemLabelDriver.compose(original, theme: DarkTheme()))
         let native = try pixels(StatusItemLabelDriver.compose(content, theme: DarkTheme()))
         #expect(colored.pixelsWide == native.pixelsWide)
-        // First 16pt is the logo, followed by 3pt spacing; every quota pixel stays identical.
+        // First is the Usage wordmark, followed by 3pt spacing; every quota pixel stays identical.
+        let quotaStartX = Int((StatusItemLabelDriver.usageWordmarkImage(dark: true).size.width + 3) * 2)
         for y in 0..<native.pixelsHigh {
-            for x in 38..<native.pixelsWide {
+            for x in quotaStartX..<native.pixelsWide {
                 #expect(native.colorAt(x: x, y: y) == colored.colorAt(x: x, y: y))
             }
         }
@@ -91,5 +92,15 @@ struct MenuBarNativeIconsTests {
         let darkContent = content
         content.isDarkAppearance = false
         #expect(content != darkContent)
+    }
+
+    @Test(arguments: [false, true])
+    func `should draw the Usage wordmark in menu-bar ink with non-zero size`(dark: Bool) throws {
+        let wordmark = StatusItemLabelDriver.usageWordmarkImage(dark: dark)
+        #expect(wordmark.size.width > 0 && wordmark.size.height > 0)
+        let colors = try visibleColors(wordmark)
+        #expect(!colors.isEmpty)
+        let expected = dark ? 1.0 : 0.0
+        #expect(colors.allSatisfy { abs($0.redComponent - expected) < 0.05 && abs($0.greenComponent - expected) < 0.05 && abs($0.blueComponent - expected) < 0.05 })
     }
 }
