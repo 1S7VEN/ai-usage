@@ -35,7 +35,7 @@ struct MenuBarPane: View {
                     SettingsSwitch(isOn: $settings.menuBarDurationEnabled)
                 }
                 SettingsRowDivider()
-                SettingsRow(title: "显示服务商图标", subtitle: "默认/无数据时显示 AI；有配额数据时在数字前显示对应服务商图标。") {
+                SettingsRow(title: "显示服务商图标", subtitle: "默认显示 AI；在弹窗或下方选中服务商后，菜单栏将切换为对应服务商图标与配额。") {
                     SettingsSwitch(isOn: $settings.menuBarProviderLogoEnabled)
                         .accessibilityLabel("显示服务商图标")
                 }
@@ -76,6 +76,9 @@ struct MenuBarPane: View {
                                 else { ids.append(provider.id) }
                                 withAnimation(.easeInOut(duration: 0.15)) {
                                     settings.setMenuBarProviderIds(ids)
+                                    if ids.count == 1, let only = ids.first {
+                                        MenuBarActiveSelection.shared.select(providerId: only)
+                                    }
                                 }
                             }
                             .disabled(selected ? settings.menuBarProviderIds.count == 1 : settings.menuBarProviderIds.count >= 3)
@@ -128,8 +131,12 @@ private struct MenuBarProviderCard: View {
                 Spacer()
                 if settings.menuBarProviderIds.count > 1 {
                     Button {
+                        let remaining = settings.menuBarProviderIds.filter { $0 != provider.id }
                         withAnimation(.easeInOut(duration: 0.15)) {
-                            settings.setMenuBarProviderIds(settings.menuBarProviderIds.filter { $0 != provider.id })
+                            settings.setMenuBarProviderIds(remaining)
+                            if remaining.count == 1, let only = remaining.first {
+                                MenuBarActiveSelection.shared.select(providerId: only)
+                            }
                         }
                     } label: {
                         Image(systemName: "xmark")

@@ -52,16 +52,18 @@ final class StatusItemLabelDriver {
     private var writeGate: StatusItemWriteGate<LabelContent>?
 
     init(item: MenuBarItem, monitor: QuotaMonitor, settings: AppSettings, sessionMonitor: SessionMonitor,
-         restWhenEmpty: RestWhenEmpty? = nil) {
+         restWhenEmpty: RestWhenEmpty? = nil, activeSelection: MenuBarActiveSelection = .shared) {
         self.item = item
         self.monitor = monitor
         self.settings = settings
         self.sessionMonitor = sessionMonitor
         self.restWhenEmpty = restWhenEmpty
+        self.activeSelection = activeSelection
     }
 
     /// *Rest when empty*: a resting product's readout stays, dimmed.
     private let restWhenEmpty: RestWhenEmpty?
+    private let activeSelection: MenuBarActiveSelection
 
     // No deinit: this object lives for the app's lifetime, so the wake
     // observer is intentionally never removed (and a nonisolated deinit
@@ -74,6 +76,8 @@ final class StatusItemLabelDriver {
     struct LabelContent: Equatable {
         var label: MenuBarLabel?
         var additionalLabels: [MenuBarProviderLabel] = []
+        var additionalFallbackProviderIds: [String] = []
+        var usesDefaultAIWordmark: Bool = false
         var primaryProviderId: String? = nil
         var primaryProviderName: String? = nil
         /// Short account names by lineup id, for providers with several
@@ -139,70 +143,112 @@ final class StatusItemLabelDriver {
     }
 
     private func currentLabelContent() -> LabelContent {
-        let primaryQuotaKey = settings.menuBarPercentageQuotaKey.isEmpty
-            ? (monitor.login(id: settings.menuBarPercentageProviderId).flatMap { monitor.usage(of: $0) }?.quotas.first?.quotaType.quotaKey ?? "session")
-            : settings.menuBarPercentageQuotaKey
+        let hasMultiplePinned = !settings.menuBarAdditionalProviderIds.isEmpty
+        let pickedProviderId = activeSelection.selectedProviderId.flatMap { id in
+            monitor.lineup.contains { $0.id == id } ? id : nil
+        }
+        let activeProviderId: String? = hasMultiplePinned ? settings.menuBarPercentageProviderId : pickedProviderId
+
+        guard let providerId = activeProviderId else {
+            lastLabelSelection = nil
+            return LabelContent(
+                label: nil,
+                additionalLabels: [],
+                additionalFallbackProviderIds: [],
+                usesDefaultAIWordmark: true,
+                primaryProviderId: nil,
+                primaryProviderName: nil,
+                accountNames: [:],
+                fallbackStatus: effectiveSelectedProviderStatus,
+                sessionPhase: sessionMonitor.activeSession?.phase,
+                themeModeId: settings.themeMode,
+                stacked: false,
+                stackedSize: settings.menuBarStackedSize,
+                statusColors: settings.statusColorPolicy,
+                isDarkAppearance: isDarkAppearance,
+                nativeMenuBarIconsEnabled: settings.nativeMenuBarIconsEnabled,
+                colonVisible: true,
+                primaryIsResting: false,
+                restingIds: []
+            )
+        }
+
+        let primaryConfig = settings.menuBarConfiguration(for: providerId)
+        let primaryQuotaKey = primaryConfig.primaryQuotaKey.isEmpty
+            ? (monitor.login(id: providerId).flatMap { monitor.usage(of: $0) }?.quotas.first?.quotaType.quotaKey ?? "session")
+            : primaryConfig.primaryQuotaKey
         let freshLabel = monitor.menuBarLabel(
-            providerId: settings.menuBarPercentageProviderId,
+            providerId: providerId,
             primaryQuotaKey: primaryQuotaKey,
-            secondaryQuotaKey: settings.menuBarSecondaryQuotaKey,
+            secondaryQuotaKey: primaryConfig.secondaryQuotaKey,
             showPercentage: settings.menuBarPercentageEnabled,
             showDuration: settings.menuBarDurationEnabled,
             mode: settings.usageDisplayMode
         )
 
-        let selection = [settings.menuBarPercentageProviderId,
-                         settings.menuBarPercentageQuotaKey, settings.menuBarSecondaryQuotaKey,
+        let selection = [providerId,
+                         primaryQuotaKey, primaryConfig.secondaryQuotaKey,
                          String(settings.menuBarPercentageEnabled), String(settings.menuBarDurationEnabled),
                          settings.usageDisplayMode.rawValue]
         let label = freshLabel ?? (lastLabelSelection == selection
-            ? lastKnownLabel(whenFreshIsMissing: freshLabel) : nil)
+            ? lastKnownLabel(whenFreshIsMissing: freshLabel, for: providerId) : nil)
         lastLabelSelection = selection
-        let additionalLabels = monitor.additionalMenuBarLabels(
+        let additionalLabels = hasMultiplePinned ? monitor.additionalMenuBarLabels(
             providerIds: settings.menuBarAdditionalProviderIds,
             configurations: settings.menuBarProviderSettings,
             showPercentage: settings.menuBarPercentageEnabled,
             showDuration: settings.menuBarDurationEnabled,
             mode: settings.usageDisplayMode
-        )
+        ) : []
+        let labeledAdditionalIds = Set(additionalLabels.map(\.providerId))
+        let additionalFallbackIds = hasMultiplePinned
+            ? settings.menuBarAdditionalProviderIds.filter { !labeledAdditionalIds.contains($0) }
+            : []
         let hasCountdownColon = ([label].compactMap { $0 } + additionalLabels.map(\.label))
             .contains { !CountdownColon.ranges(in: $0.text).isEmpty }
-        let primaryProvider = monitor.lineup.first { $0.id == settings.menuBarPercentageProviderId }
+        let primaryProvider = monitor.lineup.first { $0.id == providerId }
         let showsQuota = settings.menuBarPercentageEnabled || settings.menuBarDurationEnabled
-        let shownIds = [settings.menuBarPercentageProviderId] + additionalLabels.map(\.providerId)
+        let shownIds = [providerId] + settings.menuBarAdditionalProviderIds
         let accountNames = MenuBarAccountName.names(Dictionary(uniqueKeysWithValues: Set(shownIds).compactMap { id in
             monitor.login(id: id)
                 .flatMap { monitor.product(of: $0)?.accounts.hasSeveral == true ? (id, settings.shown($0.displayName)) : nil }
         }))
-        let primaryProviderName = Self.showsPrimaryLogo(
+        let hasOtherReadouts = !additionalLabels.isEmpty || !additionalFallbackIds.isEmpty
+        let showsLogo = label == nil || Self.showsPrimaryLogo(
             showsQuota: showsQuota,
-            hasOtherReadouts: !additionalLabels.isEmpty,
-            hasAccountName: accountNames[settings.menuBarPercentageProviderId] != nil,
+            hasOtherReadouts: hasOtherReadouts,
+            hasAccountName: accountNames[providerId] != nil,
             logoAlways: settings.menuBarProviderLogoEnabled
-        ) ? primaryProvider.map { settings.shown(monitor.lineupName(of: $0)) } : nil
+        )
+        let primaryProviderName = showsLogo ? primaryProvider.map { settings.shown(monitor.lineupName(of: $0)) } : nil
 
         let resting = Set(shownIds.filter { id in
             monitor.login(id: id).flatMap { monitor.product(of: $0) }.map { restWhenEmpty?.isResting($0) == true } ?? false
         })
 
+        let stacked = hasMultiplePinned ? settings.menuBarStackedEnabled : primaryConfig.stacked
+        let stackedSize = hasMultiplePinned ? settings.menuBarStackedSize : MenuBarStackedSize(storedRawValue: primaryConfig.stackedSize)
+
         return LabelContent(
             label: label,
             additionalLabels: additionalLabels,
-            primaryProviderId: primaryProviderName == nil ? nil : settings.menuBarPercentageProviderId,
+            additionalFallbackProviderIds: additionalFallbackIds,
+            usesDefaultAIWordmark: false,
+            primaryProviderId: primaryProviderName == nil ? nil : providerId,
             primaryProviderName: primaryProviderName,
             // Hidden labels still keep the icon: the full names decide that above.
             accountNames: settings.menuBarAccountLabelsEnabled ? accountNames : [:],
             fallbackStatus: effectiveSelectedProviderStatus,
             sessionPhase: sessionMonitor.activeSession?.phase,
             themeModeId: settings.themeMode,
-            stacked: settings.menuBarStackedEnabled,
-            stackedSize: settings.menuBarStackedSize,
+            stacked: stacked,
+            stackedSize: stackedSize,
             statusColors: settings.statusColorPolicy,
             isDarkAppearance: isDarkAppearance,
             nativeMenuBarIconsEnabled: settings.nativeMenuBarIconsEnabled,
             colonVisible: hasCountdownColon ? blinkPhase : true,
-            primaryIsResting: resting.contains(settings.menuBarPercentageProviderId),
-            restingIds: resting.subtracting([settings.menuBarPercentageProviderId])
+            primaryIsResting: resting.contains(providerId),
+            restingIds: resting.subtracting([providerId])
         )
     }
 
@@ -220,10 +266,10 @@ final class StatusItemLabelDriver {
     /// long as the menu-bar provider is enabled and still holds a snapshot, keep
     /// the last value we showed instead of blanking the number. Returns nil when
     /// we have nothing to fall back to, so the normal "no data yet" icon shows.
-    private func lastKnownLabel(whenFreshIsMissing freshLabel: MenuBarLabel?) -> MenuBarLabel? {
+    private func lastKnownLabel(whenFreshIsMissing freshLabel: MenuBarLabel?, for providerId: String) -> MenuBarLabel? {
         guard freshLabel == nil, let previous = lastContent?.label else { return nil }
         let providerHasSnapshot = monitor.lineup.contains {
-            $0.id == settings.menuBarPercentageProviderId && $0.snapshot != nil
+            $0.id == providerId && $0.snapshot != nil
         }
         return providerHasSnapshot ? previous : nil
     }
@@ -313,7 +359,7 @@ final class StatusItemLabelDriver {
         }
 
         var primary: [NSImage] = []
-        if content.label == nil && content.additionalLabels.isEmpty {
+        if content.usesDefaultAIWordmark {
             primary.append(aiWordmarkImage(dark: content.isDarkAppearance))
         } else {
             if let providerId = content.primaryProviderId {
@@ -331,7 +377,7 @@ final class StatusItemLabelDriver {
         }
         parts += content.primaryIsResting ? primary.map(dimmed) : primary
 
-        if content.label == nil, !content.additionalLabels.isEmpty, showsStatusIcon(hasLabel: false, showsLogo: content.primaryProviderId != nil) {
+        if !content.usesDefaultAIWordmark, content.label == nil, showsStatusIcon(hasLabel: false, showsLogo: content.primaryProviderId != nil) {
             if let symbolName = statusIconSymbol(
                 theme: theme, status: content.fallbackStatus, besideSessionGlyph: showsSessionGlyph
             ) {
@@ -356,6 +402,16 @@ final class StatusItemLabelDriver {
             readout.append(quotaImage(label.label, stacked: label.stacked, size: label.stackedSize,
                                       colonVisible: content.colonVisible, theme: theme, dark: content.isDarkAppearance))
             parts += content.restingIds.contains(label.providerId) ? readout.map(dimmed) : readout
+        }
+
+        for providerId in content.additionalFallbackProviderIds {
+            if !theme.isOutlined {
+                parts.append(StatusBarPercentageImageRenderer.image(
+                    text: " | ", color: theme.menuBarStatusColor(for: .healthy, darkMenuBar: content.isDarkAppearance)
+                ))
+            }
+            let icon = providerIcon(for: providerId, native: content.nativeMenuBarIconsEnabled, dark: content.isDarkAppearance)
+            parts.append(content.restingIds.contains(providerId) ? dimmed(icon) : icon)
         }
         return hStack(parts, spacing: 3)
     }
@@ -647,8 +703,9 @@ final class StatusItemLabelDriver {
         guard settings.menuBarPercentageEnabled || settings.menuBarDurationEnabled else { return nil }
         let enabledProviderIds = Set(monitor.lineup.map(\.id))
         var seen = Set<String>()
-        return ([monitor.selectedProviderId, settings.menuBarPercentageProviderId]
+        return ([monitor.selectedProviderId, activeSelection.selectedProviderId, settings.menuBarPercentageProviderId]
             + settings.menuBarAdditionalProviderIds)
+            .compactMap { $0 }
             .filter { enabledProviderIds.contains($0) && seen.insert($0).inserted }
     }
 

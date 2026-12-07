@@ -102,4 +102,31 @@ struct MenuBarNativeIconsTests {
         let expected = dark ? 1.0 : 0.0
         #expect(colors.allSatisfy { abs($0.redComponent - expected) < 0.05 && abs($0.greenComponent - expected) < 0.05 && abs($0.blueComponent - expected) < 0.05 })
     }
+
+    @Test func `should show AI wordmark by default and provider icon immediately when selected even without quota data`() throws {
+        let defaultContent = StatusItemLabelDriver.LabelContent(
+            label: nil,
+            usesDefaultAIWordmark: true,
+            primaryProviderId: nil,
+            fallbackStatus: .healthy,
+            sessionPhase: nil,
+            themeModeId: "dark"
+        )
+        let defaultImage = StatusItemLabelDriver.compose(defaultContent, theme: DarkTheme())
+        #expect(defaultImage.size == StatusItemLabelDriver.aiWordmarkImage(dark: true).size)
+
+        var selectedContent = StatusItemLabelDriver.LabelContent(
+            label: nil,
+            usesDefaultAIWordmark: false,
+            primaryProviderId: "antigravity",
+            primaryProviderName: "Antigravity",
+            fallbackStatus: .healthy,
+            sessionPhase: nil,
+            themeModeId: "dark"
+        )
+        selectedContent.nativeMenuBarIconsEnabled = true
+        let selectedImage = StatusItemLabelDriver.compose(selectedContent, theme: DarkTheme())
+        #expect(selectedImage.size == NSSize(width: 16, height: 16))
+        #expect(try !visibleColors(selectedImage).isEmpty)
+    }
 }

@@ -307,13 +307,17 @@ struct MenuContentView: View {
             Button("关闭", action: handleEscape)
                 .keyboardShortcut(.cancelAction)
 
-            Button("全部服务商") { page = .all }
+            Button("全部服务商") {
+                page = .all
+                MenuBarActiveSelection.shared.selectDefault()
+            }
                 .keyboardShortcut("0")
 
             ForEach(1...9, id: \.self) { position in
                 Button("选择服务商 \(position)") {
                     page = .provider
                     monitor.selectProvider(atPosition: position)
+                    MenuBarActiveSelection.shared.select(providerId: monitor.selectedProviderId)
                 }
                 .keyboardShortcut(KeyEquivalent(Character(String(position))))
             }
@@ -561,7 +565,10 @@ struct MenuContentView: View {
                 // All leads, the Leaderboard follows, then a divider: the pages
                 // about every provider, then a pill per provider.
                 if overview.isOffered {
-                    AllProvidersPill(isSelected: showsAll) { page = .all }
+                    AllProvidersPill(isSelected: showsAll) {
+                        page = .all
+                        MenuBarActiveSelection.shared.selectDefault()
+                    }
                         .help("全部服务商 (⌘0)")
                 }
                 if leaderboard.membership.isOn {
@@ -586,6 +593,7 @@ struct MenuContentView: View {
                         if !tab.contains(selectedProviderId), let first = tab.logins.first {
                             selectedProviderId = first.id
                         }
+                        MenuBarActiveSelection.shared.select(providerId: selectedProviderId)
                     }
                     .help(index < 9 ? "\(settings.shown(tab.name)) (⌘\(index + 1))" : settings.shown(tab.name))
                 }
@@ -674,6 +682,7 @@ struct MenuContentView: View {
     private func openCard(_ card: OverviewCard) {
         if let first = card.firstLoginId { selectedProviderId = first }
         page = .provider
+        MenuBarActiveSelection.shared.select(providerId: selectedProviderId)
     }
 
     @ViewBuilder
