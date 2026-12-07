@@ -35,9 +35,9 @@ struct MenuBarPane: View {
                     SettingsSwitch(isOn: $settings.menuBarDurationEnabled)
                 }
                 SettingsRowDivider()
-                SettingsRow(title: "显示菜单栏标识", subtitle: "单服务商时在数字前显示 Usage 英文标识，多服务商时显示各服务商图标。") {
+                SettingsRow(title: "显示服务商图标", subtitle: "默认/无数据时显示 AI；有配额数据时在数字前显示对应服务商图标。") {
                     SettingsSwitch(isOn: $settings.menuBarProviderLogoEnabled)
-                        .accessibilityLabel("显示菜单栏标识")
+                        .accessibilityLabel("显示服务商图标")
                 }
                 SettingsRowDivider()
                 SettingsRow(title: "多账号时显示账号名", subtitle: "同一服务商启用多个账号时，在图标旁区分显示账号名称。") {

@@ -312,27 +312,26 @@ final class StatusItemLabelDriver {
             showsSessionGlyph = true
         }
 
-        let isSingleReadout = content.additionalLabels.isEmpty
         var primary: [NSImage] = []
-        if isSingleReadout {
-            if content.label == nil || content.primaryProviderId != nil {
-                primary.append(usageWordmarkImage(dark: content.isDarkAppearance))
+        if content.label == nil && content.additionalLabels.isEmpty {
+            primary.append(aiWordmarkImage(dark: content.isDarkAppearance))
+        } else {
+            if let providerId = content.primaryProviderId {
+                primary.append(providerIcon(for: providerId, native: content.nativeMenuBarIconsEnabled, dark: content.isDarkAppearance))
             }
-        } else if let providerId = content.primaryProviderId {
-            primary.append(providerIcon(for: providerId, native: content.nativeMenuBarIconsEnabled, dark: content.isDarkAppearance))
-        }
 
-        if let id = content.primaryProviderId, let name = content.accountNames[id] {
-            primary.append(StatusBarPercentageImageRenderer.image(text: name, color: .primary))
-        }
+            if let id = content.primaryProviderId, let name = content.accountNames[id] {
+                primary.append(StatusBarPercentageImageRenderer.image(text: name, color: .primary))
+            }
 
-        if let label = content.label {
-            primary.append(quotaImage(label, stacked: content.stacked, size: content.stackedSize,
-                                      colonVisible: content.colonVisible, theme: theme, dark: content.isDarkAppearance))
+            if let label = content.label {
+                primary.append(quotaImage(label, stacked: content.stacked, size: content.stackedSize,
+                                          colonVisible: content.colonVisible, theme: theme, dark: content.isDarkAppearance))
+            }
         }
         parts += content.primaryIsResting ? primary.map(dimmed) : primary
 
-        if !isSingleReadout, content.label == nil, showsStatusIcon(hasLabel: false, showsLogo: content.primaryProviderId != nil) {
+        if content.label == nil, !content.additionalLabels.isEmpty, showsStatusIcon(hasLabel: false, showsLogo: content.primaryProviderId != nil) {
             if let symbolName = statusIconSymbol(
                 theme: theme, status: content.fallbackStatus, besideSessionGlyph: showsSessionGlyph
             ) {
@@ -437,13 +436,12 @@ final class StatusItemLabelDriver {
         return icon
     }
 
-    /// Renders the crisp menu-bar wordmark "Usage" in adaptive menu-bar ink
-    /// (white on dark menu bar, black on light menu bar), matching the 12pt
-    /// semibold typography of `StatusBarPercentageImageRenderer`.
-    static func usageWordmarkImage(dark: Bool) -> NSImage {
-        let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+    /// Renders the default menu-bar wordmark "AI" in adaptive menu-bar ink
+    /// (white on dark menu bar, black on light menu bar).
+    static func aiWordmarkImage(dark: Bool) -> NSImage {
+        let font = NSFont.systemFont(ofSize: 12, weight: .bold)
         let color: NSColor = dark ? .white : .black
-        let attributed = NSAttributedString(string: "Usage", attributes: [
+        let attributed = NSAttributedString(string: "AI", attributes: [
             .font: font,
             .foregroundColor: color,
         ])
