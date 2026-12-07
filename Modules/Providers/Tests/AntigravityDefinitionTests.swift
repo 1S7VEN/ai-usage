@@ -71,7 +71,7 @@ struct AntigravityDefinitionTests {
     /// `renewed`: the login `agy` saves when `agy models` runs.
     /// `cliOutput`: stdout/stderr `agy usage --json` prints (non-nil means `agy` is installed).
     private func make(source: String? = nil, running: Bool = true, app: RunningProgram = Self.app, answers: [String: (Int, String)] = [:], keychain: String? = nil,
-                      renewed: String? = nil, cliOutput: String? = nil, cliExitCode: Int32 = 0, seen: Seen = Seen()) throws -> Provider {
+                      keychainAccount: String = "antigravity", renewed: String? = nil, cliOutput: String? = nil, cliExitCode: Int32 = 0, seen: Seen = Seen()) throws -> Provider {
         let login = Login(keychain)
         let agyInstalled = renewed != nil || cliOutput != nil
         let commands = MockCLIExecutor()
@@ -88,8 +88,11 @@ struct AntigravityDefinitionTests {
         given(network).request(.any).willProduce { @Sendable request in
             seen.add(request)
             let path = request.url?.path ?? ""
+            let hostAndPath = (request.url?.host ?? "") + path
             if request.value(forHTTPHeaderField: "Authorization") == "Bearer ya29.stale" { return (Data(), StubbedProvider.response(401)) }
-            guard let answer = answers.first(where: { path.hasSuffix($0.key) })?.value else { return (Data(), StubbedProvider.response(404)) }
+            let answer = answers.first(where: { $0.key.contains("/") && hostAndPath == $0.key })?.value
+                ?? answers.first(where: { !$0.key.contains("/") && path.hasSuffix($0.key) })?.value
+            guard let answer else { return (Data(), StubbedProvider.response(404)) }
             return (Data(answer.1.utf8), StubbedProvider.response(answer.0))
         }
         let definition = try ProviderFactory.builtIn("antigravity")
@@ -97,7 +100,7 @@ struct AntigravityDefinitionTests {
             DataSources.make(source, providerId: definition.id, cliExecutor: commands, network: network,
                              makeTransport: { _, _, _, _ in MockRPCTransport() },
                              keychain: StubKeychain { service, account in
-                                 guard let keychain = login.value, service == "gemini", account == "antigravity" else { return nil }
+                                 guard let keychain = login.value, service == "gemini", account == keychainAccount else { return nil }
                                  return "go-keyring-base64:" + Data(keychain.utf8).base64EncodedString()
                              },
                              scripts: ProviderFactory.builtInScripts, environment: { _ in nil },
@@ -233,8 +236,12 @@ struct AntigravityDefinitionTests {
         #expect(snapshot.quotas.count == 4)
         #expect(snapshot.accountTier == .custom("ULTRA"))
         let first = try #require(seen.requests.first)
-        #expect(first.url?.host == "daily-cloudcode-pa.googleapis.com")
+        #expect(first.url?.host == "cloudcode-pa.googleapis.com")
+        #expect(first.url?.path.hasSuffix("loadCodeAssist") == true)
         #expect(first.value(forHTTPHeaderField: "Authorization") == "Bearer ya29.valid")
+        #expect(first.value(forHTTPHeaderField: "User-Agent") == "antigravity/hub/2.38.0 darwin/arm64")
+        let summaryRequest = try #require(seen.requests.first(where: { $0.url?.path.hasSuffix("retrieveUserQuotaSummary") == true }))
+        #expect(summaryRequest.url?.host == "daily-cloudcode-pa.googleapis.com")
     }
 
     @Test func `should show Gemini's pool from the model list when Google's summary leaves it out`() async throws {
@@ -316,7 +323,91 @@ struct AntigravityDefinitionTests {
         #expect(snapshot.quotas.count == 4)
         #expect(snapshot.accountTier == .custom("ULTRA"))
         let first = try #require(seen.requests.first)
-        #expect(first.url?.host == "daily-cloudcode-pa.googleapis.com")
+        #expect(first.url?.host == "cloudcode-pa.googleapis.com")
+        #expect(first.url?.path.hasSuffix("loadCodeAssist") == true)
+        #expect(first.value(forHTTPHeaderField: "Authorization") == "Bearer ya29.valid")
+        #expect(first.value(forHTTPHeaderField: "User-Agent") == "antigravity/hub/2.38.0 darwin/arm64")
+        let summaryRequest = try #require(seen.requests.first(where: { $0.url?.path.hasSuffix("retrieveUserQuotaSummary") == true }))
+        #expect(summaryRequest.url?.host == "daily-cloudcode-pa.googleapis.com")
+    }
+
+    @Test func `should pass project from loadCodeAssist to retrieveUserQuotaSummary and fetchAvailableModels`() async throws {
+        let seen = Seen()
+        let provider = try make(source: "cloud", running: false, answers: [
+            "loadCodeAssist": (200, #"{"cloudaicompanionProject":"proj-123","paidTier":{"name":"Pro"}}"#),
+            "retrieveUserQuotaSummary": (200, Self.summary),
+            "fetchAvailableModels": (200, Self.models),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#, seen: seen)
+        let snapshot = try await provider.refreshPlain()
+        #expect(snapshot.accountTier == .custom("PRO"))
+        #expect(seen.requests.filter { $0.url?.path.hasSuffix("loadCodeAssist") == true }.count == 1)
+        let summaryBody = try #require(seen.requests.first(where: { $0.url?.path.hasSuffix("retrieveUserQuotaSummary") == true })?.httpBody.flatMap { String(data: $0, encoding: .utf8) })
+        #expect(summaryBody.contains(#""project":"proj-123""#))
+        let modelsBody = try #require(seen.requests.first(where: { $0.url?.path.hasSuffix("fetchAvailableModels") == true })?.httpBody.flatMap { String(data: $0, encoding: .utf8) })
+        #expect(modelsBody.contains(#""project":"proj-123""#))
+    }
+
+    @Test func `should fall back to cloudcode-pa summary when daily returns empty object and parse nested remaining`() async throws {
+        let seen = Seen()
+        let nestedSummary = #"{"summary":{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","remaining":{"remainingFraction":0.9},"resetTime":"2025-01-01T05:00:00Z"},{"bucketId":"gemini-weekly","remaining":{"case":"remainingFraction","value":0.78},"resetTime":"2025-01-07T00:00:00Z"}]}]}}"#
+        let provider = try make(source: "cloud", running: false, answers: [
+            "daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary": (200, "{}"),
+            "cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary": (200, nestedSummary),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#, seen: seen)
+        let quotas = try await provider.refreshPlain().quotas
+        #expect(quotas.map(\.quotaType) == [.session, .weekly])
+        #expect(quotas.map { Int($0.percentRemaining.rounded()) } == [90, 78])
+        let hosts = seen.requests.filter { $0.url?.path.hasSuffix("retrieveUserQuotaSummary") == true }.compactMap { $0.url?.host }
+        #expect(hosts == ["daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com"])
+    }
+
+    @Test func `should extract email from userinfo and tolerate 403 on userinfo`() async throws {
+        let providerWithEmail = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summary),
+            "userinfo": (200, #"{"email":"cloud@example.com"}"#),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#)
+        let withEmail = try await providerWithEmail.refreshPlain()
+        #expect(withEmail.accountEmail == "cloud@example.com")
+
+        let providerForbidden = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summary),
+            "userinfo": (403, #"{"error":"insufficient_scope"}"#),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#)
+        let withoutEmail = try await providerForbidden.refreshPlain()
+        #expect(withoutEmail.quotas.count == 4)
+        #expect(withoutEmail.accountEmail == nil)
+    }
+
+    @Test func `should extract email from antigravity-unified keychain jwt or email field`() async throws {
+        let payload = Data(#"{"email":"jwt@example.com"}"#.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let jwt = "eyJhbGciOiJub25lIn0.\(payload).sig"
+        let fromJWT = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summary),
+        ], keychain: #"{"token":{"access_token":"ya29.valid","id_token":"\#(jwt)"}}"#, keychainAccount: "antigravity-unified")
+        let jwtSnapshot = try await fromJWT.refreshPlain()
+        #expect(jwtSnapshot.accountEmail == "jwt@example.com")
+
+        let seen = Seen()
+        let fromEmailField = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summary),
+        ], keychain: #"{"access_token":"ya29.valid","email":"direct@example.com"}"#, keychainAccount: "antigravity-unified", seen: seen)
+        let directSnapshot = try await fromEmailField.refreshPlain()
+        #expect(directSnapshot.accountEmail == "direct@example.com")
+        #expect(!seen.requests.contains(where: { $0.url?.path.hasSuffix("userinfo") == true }))
+    }
+
+    @Test func `should pick the lowest remaining gemini model and ignore gemini-image when summary omits gemini-5h`() async throws {
+        let models = #"{"models":{"gemini-2.5-image":{"displayName":"Gemini Image","quotaInfo":{"remainingFraction":0.1}},"gemini-3-flash":{"displayName":"Gemini 3 Flash","quotaInfo":{"remainingFraction":0.9}},"gemini-3-pro":{"displayName":"Gemini 3 Pro","quotaInfo":{"remainingFraction":0.35}}}}"#
+        let provider = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summaryWithoutGemini),
+            "fetchAvailableModels": (200, models),
+        ], keychain: #"{"token":{"access_token":"ya29.valid"}}"#)
+        let quotas = try await provider.refreshPlain().quotas
+        #expect(quotas.map(\.quotaType) == [.modelSpecific("Claude 5h"), .modelSpecific("Claude 7d"), .modelSpecific("Gemini 5h")])
+        #expect(quotas.map { Int($0.percentRemaining.rounded()) } == [0, 48, 35])
     }
 
     @Test func `should not fall back to Cloud when App is active by default and the app has no CSRF token`() async throws {
