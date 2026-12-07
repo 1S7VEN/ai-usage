@@ -27,11 +27,11 @@ struct RefreshIntervalTests {
     /// Each option's picker label matches the exact copy shown in Settings.
     @Test
     func `should label each option as Settings' picker shows it`() {
-        #expect(RefreshInterval.off.label == "Off")
-        #expect(RefreshInterval.oneMinute.label == "1 min")
-        #expect(RefreshInterval.fiveMinutes.label == "5 min")
-        #expect(RefreshInterval.tenMinutes.label == "10 min")
-        #expect(RefreshInterval.fifteenMinutes.label == "15 min")
+        #expect(RefreshInterval.off.label == "关闭")
+        #expect(RefreshInterval.oneMinute.label == "1 分钟")
+        #expect(RefreshInterval.fiveMinutes.label == "5 分钟")
+        #expect(RefreshInterval.tenMinutes.label == "10 分钟")
+        #expect(RefreshInterval.fifteenMinutes.label == "15 分钟")
     }
 
     /// A disabled legacy `backgroundSyncEnabled` flag migrates to `.off`

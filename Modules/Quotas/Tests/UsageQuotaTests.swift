@@ -62,7 +62,7 @@ struct UsageQuotaTests {
         )
 
         // Then
-        #expect(quota.resetTimestampDescription == "Resets in 2d 5h 30m")
+        #expect(quota.resetTimestampDescription == "2天 5小时 30分 后重置")
     }
 
     @Test
@@ -80,7 +80,7 @@ struct UsageQuotaTests {
         )
 
         // Then
-        #expect(quota.resetTimestampDescription == "Resets in 3h 15m")
+        #expect(quota.resetTimestampDescription == "3小时 15分 后重置")
     }
 
     @Test
@@ -98,7 +98,7 @@ struct UsageQuotaTests {
         )
 
         // Then
-        #expect(quota.resetTimestampDescription == "Resets soon")
+        #expect(quota.resetTimestampDescription == "即将重置")
     }
 
     @Test
@@ -155,7 +155,7 @@ struct UsageQuotaTests {
     func `should show soon on the pill when the reset is under a minute away`() {
         let resetDate = Date().addingTimeInterval(30)
         let quota = UsageQuota(percentRemaining: 35, quotaType: .weekly, providerId: "claude", resetsAt: resetDate, windowDuration: QuotaType.weekly.conventionalWindow.seconds)
-        #expect(quota.compactResetTime == "soon")
+        #expect(quota.compactResetTime == "即将")
     }
 
     @Test
@@ -172,7 +172,7 @@ struct UsageQuotaTests {
         let quotaType = QuotaType.session
 
         // When & Then
-        #expect(quotaType.displayName == "Session")
+        #expect(quotaType.displayName == "会话")
         #expect(quotaType.conventionalWindow == .hours(5))
     }
 
@@ -182,7 +182,7 @@ struct UsageQuotaTests {
         let quotaType = QuotaType.weekly
 
         // When & Then
-        #expect(quotaType.displayName == "Weekly")
+        #expect(quotaType.displayName == "每周")
         #expect(quotaType.conventionalWindow == .days(7))
     }
 
@@ -592,9 +592,9 @@ struct UsageQuotaTests {
         )
         let help = quota.paceTickHelp(mode: .remaining)!
         #expect(help.contains("~25%"))
-        #expect(help.contains("remaining"))
+        #expect(help.contains("剩余"))
         // 57 used vs 75 elapsed -> below expected usage, surfaced inline.
-        #expect(help.contains("below expected usage"))
+        #expect(help.contains("低于预期用量"))
     }
 
     @Test
@@ -608,7 +608,7 @@ struct UsageQuotaTests {
         )
         let help = quota.paceTickHelp(mode: .used)!
         #expect(help.contains("~75%"))
-        #expect(help.contains("used"))
+        #expect(help.contains("已用"))
     }
 
     @Test
@@ -632,7 +632,7 @@ struct UsageQuotaTests {
             UsageQuota(percentRemaining: 93, quotaType: .timeLimit("Chat"), providerId: "claude", resetsAt: resetsAt, windowDuration: QuotaType.timeLimit("Chat").conventionalWindow.seconds)
         ]
 
-        #expect(quotas.sharedResetDescription() == "Resets in 2d 5h 30m")
+        #expect(quotas.sharedResetDescription() == "2天 5小时 30分 后重置")
     }
 
     @Test
@@ -643,7 +643,7 @@ struct UsageQuotaTests {
             UsageQuota(percentRemaining: 20, quotaType: .timeLimit("Build"), providerId: "claude", resetsAt: base.addingTimeInterval(30), windowDuration: QuotaType.timeLimit("Build").conventionalWindow.seconds)
         ]
 
-        #expect(quotas.sharedResetDescription() == "Resets in 3h 15m")
+        #expect(quotas.sharedResetDescription() == "3小时 15分 后重置")
     }
 
     @Test

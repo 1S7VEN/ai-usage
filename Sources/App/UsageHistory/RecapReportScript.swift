@@ -61,7 +61,7 @@ enum RecapReportScript {
       function lead(view) {
         var units = data.units.length > 1
           ? choice(data.units, state.unit, function (id) { state.unit = id; render(); }) : null;
-        var section = card('The ' + data.period, units);
+        var section = card('整' + data.period + '概览', units);
         var line = add(el('div', 'lead'), el('span', 'total', view.total), el('span', 'cap', view.caption));
         if (view.change) {
           add(line, add(el('span', 'change'),
@@ -75,10 +75,10 @@ enum RecapReportScript {
 
       // A bar a day, whole or stacked by a split; a day can be picked.
       function chart(view) {
-        var options = [{ id: 'total', name: 'Total' }].concat(view.splits.map(function (split) {
+        var options = [{ id: 'total', name: '总计' }].concat(view.splits.map(function (split) {
           return { id: split.id, name: split.by };
         }));
-        var section = card('Day by day', choice(options, state.by, function (id) { state.by = id; render(); }));
+        var section = card('每日趋势', choice(options, state.by, function (id) { state.by = id; render(); }));
         var at = splitAt(view, state.by);
         var quiet = view.days.length > 10;
         var bars = el('div', 'chart' + (quiet ? ' month' : '') + (state.day != null ? ' dim' : ''));
@@ -110,7 +110,7 @@ enum RecapReportScript {
         });
         add(section, bars);
         if (state.day == null) {
-          add(section, el('div', 'hint', 'Point at a day for its figures; click one to read the lists for that day alone.'));
+          add(section, el('div', 'hint', '悬停某一天查看明细；点击该天可单独筛选当日列表。'));
         }
         return section;
       }
@@ -118,8 +118,8 @@ enum RecapReportScript {
       // A row a day, a cell an hour; pointing at one says it in every unit.
       function hours(view) {
         if (!view.hours) return null;
-        var section = card('Hour by hour', null);
-        add(section, el('div', 'peak', 'Busiest hour: ' + view.hours.peak));
+        var section = card('分时段分布', null);
+        add(section, el('div', 'peak', '最忙时段：' + view.hours.peak));
         var grid = el('div', 'heat live' + (view.days.length > 10 ? ' month' : ''));
         var axis = add(el('div', 'hr axis'), el('span', 'hl'));
         for (var mark = 0; mark < 24; mark += 3) add(axis, el('span', 'ha', (mark < 10 ? '0' : '') + mark));
@@ -136,11 +136,11 @@ enum RecapReportScript {
           }
           return line;
         }
-        add(grid, row('hr all', 'All', view.hours.ofDay, null));
+        add(grid, row('hr all', '全部', view.hours.ofDay, null));
         view.hours.rows.forEach(function (day, index) {
           var cls = 'hr' + (state.day === index ? ' sel' : '');
           var line = day.known ? row(cls, data.days[index].label, day.cells, index)
-            : add(el('div', cls), el('span', 'hl', data.days[index].label), el('span', 'nk', 'no hours kept for this day'));
+            : add(el('div', cls), el('span', 'hl', data.days[index].label), el('span', 'nk', '当日未记录小时明细'));
           line.dataset.d = index;
           grid.appendChild(line);
         });
@@ -157,9 +157,9 @@ enum RecapReportScript {
           hide();
           render();
         };
-        var legend = add(el('div', 'legend'), el('span', null, 'Less'));
+        var legend = add(el('div', 'legend'), el('span', null, '少'));
         for (var level = 0; level <= 4; level++) add(legend, el('i', level ? 'h' + level : null));
-        return add(section, grid, add(legend, el('span', null, 'More')));
+        return add(section, grid, add(legend, el('span', null, '多')));
       }
 
       // One hour's figures beside its cell, in every unit the page offers.
@@ -167,7 +167,7 @@ enum RecapReportScript {
         tip.textContent = '';
         var next = (h + 1) % 24;
         var span = (h < 10 ? '0' : '') + h + ':00\u2013' + (next < 10 ? '0' : '') + next + ':00';
-        add(tip, el('b', null, index == null ? 'Every day \u00B7 ' + span : data.days[index].title + ' \u00B7 ' + span));
+        add(tip, el('b', null, index == null ? '每日汇总 \u00B7 ' + span : data.days[index].title + ' \u00B7 ' + span));
         var any = false;
         data.units.forEach(function (unit) {
           var all = data.views[unit.id].hours;
@@ -178,7 +178,7 @@ enum RecapReportScript {
             add(tip, add(el('div', 'f'), el('span', null, unit.name), el('span', null, cell.value)));
           });
         });
-        if (!any) add(tip, el('div', 'f', 'Nothing in this hour.'));
+        if (!any) add(tip, el('div', 'f', '该时段无记录。'));
         place(anchor);
       }
 
@@ -186,7 +186,7 @@ enum RecapReportScript {
       function picked(view) {
         if (state.day == null) return null;
         var own = data.days[state.day];
-        var section = card(own.title, button('link', 'Show the whole ' + data.period, function () {
+        var section = card(own.title, button('link', '查看整' + data.period, function () {
           state.day = null;
           render();
         }));
@@ -230,12 +230,12 @@ enum RecapReportScript {
           stack.appendChild(piece);
         });
         add(section, stack);
-        if (!list.length) add(section, el('div', 'hint', 'Nothing that day.'));
+        if (!list.length) add(section, el('div', 'hint', '当日无记录。'));
 
-        var keys = [{ key: 'name', name: 'Name' }, { key: 'amount', name: 'Value' }];
-        if (list.some(function (row) { return row.change; })) keys.push({ key: 'change', name: 'Change' });
+        var keys = [{ key: 'name', name: '名称' }, { key: 'amount', name: '数值' }];
+        if (list.some(function (row) { return row.change; })) keys.push({ key: 'change', name: '变化' });
         var order = state.sort[which.id];
-        var sorter = add(el('div', 'sort'), el('span', null, 'Sort'));
+        var sorter = add(el('div', 'sort'), el('span', null, '排序'));
         keys.forEach(function (option) {
           var on = order && order.key === option.key;
           var mark = on ? (order.down ? ' ↓' : ' ↑') : '';
@@ -255,7 +255,7 @@ enum RecapReportScript {
         });
         add(section, body);
         if (list.length > SHOWN) {
-          add(section, button('link more', open ? 'Show fewer' : 'Show all ' + list.length, function () {
+          add(section, button('link more', open ? '收起' : '展开全部 ' + list.length + ' 项', function () {
             state.open[which.id] = !open;
             render();
           }));
@@ -301,8 +301,8 @@ enum RecapReportScript {
         live.textContent = '';
         add(live, lead(view), chart(view), picked(view), hours(view));
         view.splits.forEach(function (_, at) { live.appendChild(split(view, at)); });
-        if (data.tokens.length) add(live, add(card('Tokens by kind', null), facts(data.tokens, 'tiles')));
-        if (view.tiles.length) add(live, add(card('Highlights', null), facts(view.tiles, 'tiles')));
+        if (data.tokens.length) add(live, add(card('Token 分类', null), facts(data.tokens, 'tiles')));
+        if (view.tiles.length) add(live, add(card('亮点汇总', null), facts(view.tiles, 'tiles')));
       }
 
       try {

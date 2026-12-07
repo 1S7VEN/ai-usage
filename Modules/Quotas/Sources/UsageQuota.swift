@@ -324,9 +324,9 @@ public struct UsageQuota: Sendable, Equatable, Hashable, Comparable {
         guard let pacePercent, pace != .unknown else { return nil }
         let delta = Int(abs(pacePercent))
         switch pace {
-        case .behind: return "\(delta)% below expected usage"
-        case .ahead: return "\(delta)% above expected usage"
-        case .onPace: return "Right on track"
+        case .behind: return "低于预期用量 \(delta)%"
+        case .ahead: return "高于预期用量 \(delta)%"
+        case .onPace: return "节奏刚好"
         case .unknown: return nil
         }
     }
@@ -338,12 +338,12 @@ public struct UsageQuota: Sendable, Equatable, Hashable, Comparable {
         guard let expected = expectedProgressPercent(mode: mode) else { return nil }
         let base = switch mode {
         case .used:
-            "Pace marker: steady usage would have used ~\(Int(expected.rounded()))% by now"
+            "预期进度线：按匀速使用，当前约已用 \(Int(expected.rounded()))%"
         case .remaining, .pace:
-            "Pace marker: steady usage would leave ~\(Int(expected.rounded()))% remaining by now"
+            "预期进度线：按匀速使用，当前约剩余 \(Int(expected.rounded()))%"
         }
-        guard let insight = paceInsight else { return base + "." }
-        return base + " — " + insight.prefix(1).lowercased() + insight.dropFirst() + "."
+        guard let insight = paceInsight else { return base + "。" }
+        return base + "（" + insight + "）。"
     }
 
     // MARK: - Forecast
@@ -380,10 +380,10 @@ public struct UsageQuota: Sendable, Equatable, Hashable, Comparable {
         if s >= 86400 { return "\(s / 86400)d" }
         if s >= 3600  { return String(format: "%d:%02d", s / 3600, (s % 3600) / 60) }
         if s >= 60    { return "\(s / 60)m" }
-        return "soon"
+        return "即将"
     }
 
-    /// Human-readable reset countdown with all components (e.g., "Resets in 2d 5h 30m")
+    /// Human-readable reset countdown with all components (e.g., "2天 5小时 30分 后重置")
     public var resetTimestampDescription: String? {
         guard let timeUntilReset else { return nil }
 
@@ -393,12 +393,12 @@ public struct UsageQuota: Sendable, Equatable, Hashable, Comparable {
         let minutes = totalMinutes % 60
 
         var parts: [String] = []
-        if days > 0 { parts.append("\(days)d") }
-        if hours > 0 { parts.append("\(hours)h") }
-        if minutes > 0 { parts.append("\(minutes)m") }
+        if days > 0 { parts.append("\(days)天") }
+        if hours > 0 { parts.append("\(hours)小时") }
+        if minutes > 0 { parts.append("\(minutes)分") }
 
-        if parts.isEmpty { return "Resets soon" }
-        return "Resets in \(parts.joined(separator: " "))"
+        if parts.isEmpty { return "即将重置" }
+        return "\(parts.joined(separator: " ")) 后重置"
     }
 
     /// Human-readable description of time until reset
@@ -410,13 +410,13 @@ public struct UsageQuota: Sendable, Equatable, Hashable, Comparable {
 
         if hours > 24 {
             let days = hours / 24
-            return "Resets in \(days)d \(hours % 24)h"
+            return "\(days)天 \(hours % 24)小时 后重置"
         } else if hours > 0 {
-            return "Resets in \(hours)h \(minutes)m"
+            return "\(hours)小时 \(minutes)分 后重置"
         } else if minutes > 0 {
-            return "Resets in \(minutes)m"
+            return "\(minutes)分 后重置"
         } else {
-            return "Resets soon"
+            return "即将重置"
         }
     }
 

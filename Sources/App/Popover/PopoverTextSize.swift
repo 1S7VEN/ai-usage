@@ -42,9 +42,9 @@ public enum PopoverTextSize: String, Sendable, Equatable, CaseIterable {
     /// Short label for the settings control.
     public var displayLabel: String {
         switch self {
-        case .medium: "Default"
-        case .large: "Large"
-        case .extraLarge: "Extra Large"
+        case .medium: "默认"
+        case .large: "大号"
+        case .extraLarge: "超大"
         }
     }
 }

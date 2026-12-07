@@ -304,14 +304,14 @@ struct MenuContentView: View {
     /// for the provider pills. The action bar's buttons carry theirs directly.
     private var keyboardShortcuts: some View {
         ZStack {
-            Button("Close", action: handleEscape)
+            Button("关闭", action: handleEscape)
                 .keyboardShortcut(.cancelAction)
 
-            Button("All providers") { page = .all }
+            Button("全部服务商") { page = .all }
                 .keyboardShortcut("0")
 
             ForEach(1...9, id: \.self) { position in
-                Button("Select provider \(position)") {
+                Button("选择服务商 \(position)") {
                     page = .provider
                     monitor.selectProvider(atPosition: position)
                 }
@@ -492,14 +492,14 @@ struct MenuContentView: View {
     private var leaderboardBadge: some View {
         let membership = leaderboard.membership
         let (text, color): (String, Color) = if !membership.isJoined {
-            ("NOT JOINED", theme.accentSecondary)
+            ("未加入", theme.accentSecondary)
         } else if membership.holdsCopiedKey {
             // Nothing failed: it waits for the person to say what this Mac is.
-            ("NOT UPLOADING", theme.statusWarning)
+            ("未上传", theme.statusWarning)
         } else if leaderboard.uploader.lastError != nil {
-            ("UPLOAD FAILED", theme.statusWarning)
+            ("上传失败", theme.statusWarning)
         } else {
-            ("RANKED", theme.statusHealthy)
+            ("已上榜", theme.statusHealthy)
         }
         return headerPill(text: text, color: color, fill: color, pulsing: leaderboard.uploader.isUploading)
     }
@@ -780,10 +780,10 @@ struct MenuContentView: View {
     /// on the single login's card.
     @ViewBuilder
     private func accountMenu(_ account: Account, in tab: ProductTab) -> some View {
-        Button(account.isPaused ? "Resume" : "Pause") { pauseOrResume(account) }
+        Button(account.isPaused ? "恢复" : "暂停") { pauseOrResume(account) }
         if tab.provider.inUse?.canBeInUse(account) == true {
             Divider()
-            Button("Use for New Terminal Sessions") { newSessions.use(account) }
+            Button("设为新终端会话默认账号") { newSessions.use(account) }
                 .disabled(tab.provider.inUse?.isInUse(account) == true)
         }
     }
@@ -798,7 +798,7 @@ struct MenuContentView: View {
     /// last showed and a way back (docs/features/providers/multi-account/design.md §3.5).
     private func pausedGroup(_ tab: ProductTab) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("PAUSED")
+            Text("已暂停")
                 .popoverFont(9, weight: .semibold)
                 .foregroundStyle(theme.textTertiary)
                 .padding(.horizontal, 4)
@@ -825,12 +825,12 @@ struct MenuContentView: View {
                     .foregroundStyle(theme.textTertiary)
             }
             Spacer(minLength: 0)
-            Button("Resume") { monitor.resume(account) }
+            Button("恢复") { monitor.resume(account) }
                 .buttonStyle(.plain)
                 .popoverFont(11, weight: .semibold)
                 .foregroundStyle(theme.accentPrimary)
-                .help("Resume \(settings.shown(account.displayName))")
-                .accessibilityLabel("Resume \(settings.shown(account.displayName))")
+                .help("恢复 \(settings.shown(account.displayName))")
+                .accessibilityLabel("恢复 \(settings.shown(account.displayName))")
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
@@ -839,10 +839,10 @@ struct MenuContentView: View {
 
     /// What a paused login last showed — a fact about the past, never a status.
     private func pausedDetail(of account: Account) -> String {
-        guard let snapshot = monitor.usage(of: account) else { return "No usage yet" }
-        let when = "last seen \(snapshot.ageDescription)"
+        guard let snapshot = monitor.usage(of: account) else { return "暂无用量数据" }
+        let when = "上次成功 \(snapshot.ageDescription)"
         guard let lowest = snapshot.lowestQuota else { return when }
-        return "\(when) · \(Int(lowest.percentRemaining))% \(lowest.quotaType.displayName)"
+        return "\(when) · \(lowest.quotaType.displayName) \(Int(lowest.percentRemaining))%"
     }
 
     /// *RESTING*: every login is out, so the product is dimmed until a
@@ -894,7 +894,7 @@ struct MenuContentView: View {
     private func accountChips(_ tab: ProductTab) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                Text("ACCOUNTS")
+                Text("账号")
                     .popoverFont(9, weight: .semibold)
                     .foregroundStyle(theme.textTertiary)
                 ForEach(tab.unpaused, id: \.id) { account in
@@ -913,17 +913,17 @@ struct MenuContentView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .help(hidden ? "Show \(settings.shown(tab.provider.lineupName(of: account)))" : "Hide \(settings.shown(tab.provider.lineupName(of: account))) from this view")
-                        // One click switches: the other logins end in "Use".
+                        .help(hidden ? "显示 \(settings.shown(tab.provider.lineupName(of: account)))" : "隐藏 \(settings.shown(tab.provider.lineupName(of: account)))")
+                        // One click switches: the other logins end in "使用".
                         if tab.provider.inUse?.canBeInUse(account) == true, tab.provider.inUse?.isInUse(account) != true {
                             Button { newSessions.use(account) } label: {
-                                Text("Use")
+                                Text("使用")
                                     .popoverFont(10, weight: .bold)
                                     .foregroundStyle(theme.accentPrimary)
                             }
                             .buttonStyle(.plain)
-                            .help("Use \(settings.shown(tab.provider.lineupName(of: account))) for new terminal sessions")
-                            .accessibilityLabel("Use \(settings.shown(tab.provider.lineupName(of: account))) for new terminal sessions")
+                            .help("新终端会话使用 \(settings.shown(tab.provider.lineupName(of: account)))")
+                            .accessibilityLabel("新终端会话使用 \(settings.shown(tab.provider.lineupName(of: account)))")
                         }
                     }
                     .popoverFont(11, weight: .medium)
@@ -964,10 +964,10 @@ struct MenuContentView: View {
     private func causeCallout(_ cause: Account) -> some View {
         let status = monitor.status(of: cause) ?? .healthy
         let lowest = monitor.usage(of: cause)?.worstQuota(under: settings.statusPolicy)
-        let detail = lowest.map { " is at \(Int($0.percentRemaining))% \($0.quotaType.displayName)" } ?? ""
+        let detail = lowest.map { " \($0.quotaType.displayName) 仅剩 \(Int($0.percentRemaining))%" } ?? ""
         return HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(theme.statusColor(for: status))
-            Text("\(settings.shown(cause.displayName))\(detail) — causing \(status.badgeText.capitalized)")
+            Text("\(settings.shown(cause.displayName))\(detail)（状态：\(status.badgeText)）")
                 .popoverFont(11)
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1063,8 +1063,8 @@ struct MenuContentView: View {
                 .popoverFont(12)
                 .foregroundStyle(theme.statusWarning)
 
-            Text(provider.lastError?.localizedDescription ?? "Unavailable")
-                .help(provider.lastError?.localizedDescription ?? "Unavailable")
+            Text(provider.lastError?.localizedDescription ?? "不可用")
+                .help(provider.lastError?.localizedDescription ?? "不可用")
                 .popoverFont(11, weight: .medium)
                 .foregroundStyle(theme.textTertiary)
                 .lineLimit(1)
@@ -1113,7 +1113,7 @@ struct MenuContentView: View {
                             .foregroundStyle(theme.textTertiary)
                     }
 
-                    sectionTitle((group.title ?? "Other").uppercased())
+                    sectionTitle(group.title ?? "其他")
 
                     Spacer(minLength: 4)
 
@@ -1122,13 +1122,13 @@ struct MenuContentView: View {
                             .popoverFont(9, weight: .medium)
                             .foregroundStyle(theme.textTertiary)
                     } else if isNoteOnly {
-                        Text("No usage data")
+                        Text("暂无用量数据")
                             .popoverFont(9, weight: .medium)
                             .foregroundStyle(theme.textTertiary)
                     } else {
                         // Collapsed sections keep their headline number visible.
                         if isCollapsed, let lowest = group.lowestQuota {
-                            Text("\(Int(lowest.percentRemaining))% left")
+                            Text("剩余 \(Int(lowest.percentRemaining))%")
                                 .popoverFont(9, weight: .semibold)
                                 .foregroundStyle(theme.textTertiary)
                         }
@@ -1216,7 +1216,7 @@ struct MenuContentView: View {
             // A provider that reported no quota at all — Grok without a live
             // usage percent, say — says so, rather than showing a blank page.
             if hasNothingToShow(snapshot) {
-                Text("No usage data")
+                Text("暂无用量数据")
                     .popoverFont(10, weight: .medium)
                     .foregroundStyle(theme.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1299,7 +1299,7 @@ struct MenuContentView: View {
         if titled,
            report != nil || !apps.isEmpty || lastThirtyDays != nil || heatmapYear != nil || mixYear != nil || projectYear != nil {
             HStack {
-                sectionTitle("TODAY'S USAGE")
+                sectionTitle("今日用量")
                 Spacer(minLength: 0)
             }
             .padding(.top, 6)
@@ -1418,14 +1418,14 @@ struct MenuContentView: View {
 
             // A provider that is data names the step that failed first.
             let failure = selectedLogin.flatMap { RefreshReport.of($0).failure }
-            Text(failure?.headline ?? "\(selectedLogin.map(monitor.lineupName(of:)) ?? selectedProviderId) Unavailable")
+            Text(failure?.headline ?? "\(selectedLogin.map(monitor.lineupName(of:)) ?? selectedProviderId) 不可用")
                 .popoverFont(14, weight: .bold)
                 .foregroundStyle(theme.textPrimary)
 
             // Show actual error message if available, otherwise generic message
             Text(failure?.headline != nil
-                 ? "\(selectedLogin.map(monitor.lineupName(of:)) ?? selectedProviderId) Unavailable · \(failure?.detail ?? "")"
-                 : selectedLogin?.lastError?.localizedDescription ?? "Install CLI or check configuration")
+                 ? "\(selectedLogin.map(monitor.lineupName(of:)) ?? selectedProviderId) 不可用 · \(failure?.detail ?? "")"
+                 : selectedLogin?.lastError?.localizedDescription ?? "请安装对应 CLI 或检查配置")
                 .popoverFont(11, weight: .semibold)
                 .foregroundStyle(theme.textTertiary)
                 .multilineTextAlignment(.center)
@@ -1443,7 +1443,7 @@ struct MenuContentView: View {
             // Dashboard Button
             WrappedActionButton(
                 icon: "safari.fill",
-                label: "Dashboard",
+                label: "控制台",
                 gradient: theme.accentGradient
             ) {
                 if let url = selectedLogin.flatMap(monitor.dashboardURL(of:)) {
@@ -1451,7 +1451,7 @@ struct MenuContentView: View {
                 }
             }
             .keyboardShortcut("d")
-            .help("Open dashboard (⌘D)")
+            .help("打开控制台 (⌘D)")
 
             // Refresh Button — always here, a ? block in the header or not.
             WrappedActionButton(
@@ -1492,7 +1492,7 @@ struct MenuContentView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .help("Share Claude Code (⌘S)")
+                .help("分享 Claude Code 体验资格 (⌘S)")
                 .keyboardShortcut("s")
             }
 
@@ -1866,7 +1866,7 @@ struct WrappedStatCard: View {
                             .font(theme.displayFont(size: 20, weight: .heavy))
                             .foregroundStyle(theme.textPrimary)
 
-                        Text("of \(dollarCap)")
+                        Text("共 \(dollarCap)")
                             .popoverFont(9, weight: .semibold)
                             .foregroundStyle(theme.textSecondary)
                     }
@@ -2053,7 +2053,7 @@ struct LoadingSpinnerView: View {
                         .rotationEffect(.degrees(angle))
                 }
 
-                Text("Fetching usage data...")
+                Text("正在获取用量数据...")
                     .font(theme.font(size: 13, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
             }

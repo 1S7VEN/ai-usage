@@ -22,7 +22,7 @@ struct ThemeImportButton: View {
                 HStack(spacing: 6) {
                     Image(systemName: "square.and.arrow.down")
                         .font(.system(size: 10, weight: .semibold))
-                    Text("Import Theme")
+                    Text("导入主题")
                         .font(theme.font(size: 11, weight: .medium))
                 }
                 .foregroundStyle(theme.isOutlined ? theme.textPrimary : theme.accentPrimary)
@@ -54,7 +54,7 @@ struct ThemeImportButton: View {
             }
 
             if let name = importedThemeName {
-                Text("Imported: \(name)")
+                Text("已导入：\(name)")
                     .font(theme.font(size: 9))
                     .foregroundStyle(theme.statusHealthy)
             }
@@ -69,7 +69,7 @@ struct ThemeImportButton: View {
         case .success(let urls):
             guard let url = urls.first else { return }
             guard url.startAccessingSecurityScopedResource() else {
-                importError = "Cannot access file"
+                importError = "无法访问该文件"
                 return
             }
             defer { url.stopAccessingSecurityScopedResource() }
@@ -78,7 +78,7 @@ struct ThemeImportButton: View {
                 let importedTheme = try ThemeRegistry.shared.importItermcolors(from: url)
                 importedThemeName = importedTheme.displayName
             } catch {
-                importError = "Import failed: \(error.localizedDescription)"
+                importError = "导入失败：\(error.localizedDescription)"
             }
 
         case .failure(let error):

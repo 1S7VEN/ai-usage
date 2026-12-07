@@ -9,11 +9,11 @@ public struct ChristmasTheme: AppThemeProvider {
     // MARK: - Identity
 
     public let id = "christmas"
-    public let displayName = "Christmas"
+    public let displayName = "圣诞"
     public let icon = "snowflake"
     public let colorScheme: ColorScheme? = .dark
-    public let subtitle: String? = "Festive"
-    public var tagline: String? { "Happy Holidays!" }
+    public let subtitle: String? = "节日主题"
+    public var tagline: String? { "节日快乐！" }
     public let statusBarIconName: String? = "snowflake"
 
     // MARK: - Christmas-Specific Colors

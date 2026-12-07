@@ -27,14 +27,14 @@ struct ImportProviderSheet: View {
                 Image(systemName: review.definition.profile.look.symbol ?? "square.and.arrow.down")
                     .font(.system(size: 18))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Import provider")
+                    Text("导入服务商")
                         .font(theme.font(size: 11, weight: .semibold))
                         .foregroundStyle(theme.textSecondary)
                     Text(review.definition.profile.name)
                         .font(theme.font(size: 17, weight: .bold))
                 }
                 Spacer()
-                Text("CUSTOM")
+                Text("自定义")
                     .font(theme.font(size: 8, weight: .semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -46,13 +46,13 @@ struct ImportProviderSheet: View {
             if !review.sendsKeyTo.isEmpty {
                 notice(
                     symbol: "arrow.up.forward.app",
-                    text: "It will send your key to \(review.sendsKeyTo.joined(separator: ", ")). Only add it if you trust that address."
+                    text: "该服务商会将你的密钥发送至：\(review.sendsKeyTo.joined(separator: "、"))。仅在你信任此地址时再添加。"
                 )
             }
 
             if !review.runs.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    label("IT RUNS")
+                    label("将执行的命令")
                     ForEach(review.runs, id: \.self) { command in
                         Text(command)
                             .font(.system(size: 11, design: .monospaced))
@@ -61,24 +61,24 @@ struct ImportProviderSheet: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: 6).fill(theme.glassBackground))
                     }
-                    Toggle("I trust this command — ClaudeBar runs it with my rights each time it refreshes", isOn: $trustsCommands)
+                    Toggle("我信任此命令 — AI用量 每次刷新时都会以我的权限运行它", isOn: $trustsCommands)
                         .font(theme.font(size: 10, weight: .medium))
                 }
             }
 
             ForEach(review.needs, id: \.self) { name in
                 VStack(alignment: .leading, spacing: 4) {
-                    label("KEY NEEDED — \(name == "apiKey" ? "API KEY" : name.uppercased())")
-                    SecureField("Paste your own key", text: Binding(get: { keys[name] ?? "" }, set: { keys[name] = $0 }))
+                    label("所需密钥 — \(name == "apiKey" ? "API KEY" : name.uppercased())")
+                    SecureField("粘贴你的密钥", text: Binding(get: { keys[name] ?? "" }, set: { keys[name] = $0 }))
                         .textFieldStyle(.roundedBorder)
-                    Text("Kept in your Keychain — never in the provider's file.")
+                    Text("密钥仅保存在系统钥匙串中，绝不会写入服务商配置文件。")
                         .font(theme.font(size: 9, weight: .medium))
                         .foregroundStyle(theme.textTertiary)
                 }
             }
 
             HStack(spacing: 8) {
-                Button(isTesting ? "Testing…" : "Test Connection", action: testConnection)
+                Button(isTesting ? "测试中…" : "测试连接", action: testConnection)
                     .disabled(isTesting || !canRun)
                 if let testText {
                     Text(testText)
@@ -97,9 +97,9 @@ struct ImportProviderSheet: View {
             Spacer()
 
             HStack {
-                Button("Cancel", action: onDone)
+                Button("取消", action: onDone)
                 Spacer()
-                Button("Add", action: add)
+                Button("添加", action: add)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canAdd)
             }

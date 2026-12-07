@@ -8,7 +8,7 @@ enum QuotaCardText {
     /// The word beside a quota's percentage.
     static func caption(mode: UsageDisplayMode, isOutlined: Bool) -> String {
         guard isOutlined else { return mode.displayLabel }
-        return mode == .used ? "used" : "left"
+        return mode == .used ? "已用" : "剩余"
     }
 
     /// The big number an outlined theme prints on a quota card, and the
@@ -21,10 +21,10 @@ enum QuotaCardText {
 
     static func headline(for quota: UsageQuota, mode: UsageDisplayMode) -> Headline {
         if let used = quota.formattedDollarUsed, let cap = quota.formattedDollarCap {
-            return Headline(number: used, caption: "of \(cap)")
+            return Headline(number: used, caption: "共 \(cap)")
         }
         if let balance = quota.formattedDollarRemaining {
-            return Headline(number: balance, caption: "left")
+            return Headline(number: balance, caption: "剩余")
         }
         return Headline(
             number: "\(Int(quota.displayPercent(mode: mode)))%",
@@ -36,8 +36,8 @@ enum QuotaCardText {
     /// month, an API cost is just what was spent.
     static func spentLabel(for kind: CostUsage.Kind) -> String {
         switch kind {
-        case .extraUsage: "SPENT THIS MONTH"
-        case .apiCost: "SPENT"
+        case .extraUsage: "本月已消费"
+        case .apiCost: "已消费"
         }
     }
 
@@ -47,50 +47,54 @@ enum QuotaCardText {
     static func forecastLine(for quota: UsageQuota, at now: Date = Date()) -> String? {
         switch quota.forecast(at: now) {
         case nil: nil
-        case .lastsUntilReset: "Lasts until it resets"
+        case .lastsUntilReset: "可持续至重置"
         case .runsOut(let runsOutIn, let beforeReset):
-            "Runs out in \(duration(runsOutIn)) — \(duration(beforeReset)) before it resets"
+            "预计 \(duration(runsOutIn)) 后耗尽（早于重置 \(duration(beforeReset))）"
         }
     }
 
     /// The tooltip every forecast line carries: it is the window's average,
     /// not a promise about the next burst.
-    static let forecastQualifier = "at this pace"
+    static let forecastQualifier = "按当前速率"
 
-    /// A compact duration: *42s*, *38m*, *3h*, *1h 12m*, *2d 5h*.
+    /// A compact duration: *42秒*, *38分*, *3小时*, *1小时 12分*, *2天 5小时*.
     static func duration(_ duration: Duration) -> String {
         let total = max(0, Int((duration / .seconds(1)).rounded()))
-        if total < 60 { return "\(total)s" }
+        if total < 60 { return "\(total)秒" }
 
         let minutes = total / 60
-        if minutes < 60 { return "\(minutes)m" }
+        if minutes < 60 { return "\(minutes)分" }
 
         let hours = minutes / 60
         if hours < 24 {
             let remainder = minutes % 60
-            return remainder == 0 ? "\(hours)h" : "\(hours)h \(remainder)m"
+            return remainder == 0 ? "\(hours)小时" : "\(hours)小时 \(remainder)分"
         }
 
         let days = hours / 24
         let remainder = hours % 24
-        return remainder == 0 ? "\(days)d" : "\(days)d \(remainder)h"
+        return remainder == 0 ? "\(days)天" : "\(days)天 \(remainder)小时"
     }
 
-    /// A budget's status as a phrase under its amount ("On track"), not a badge.
+    /// A budget's status as a phrase under its amount ("预算内"), not a badge.
     static func budgetPhrase(_ status: BudgetStatus) -> String {
-        let words = status.badgeText.lowercased()
-        return words.prefix(1).uppercased() + words.dropFirst()
+        status.badgeText
     }
 
-    /// A reset line split into its lead ("Resets in") and its time
-    /// ("2h 4m"), which an outlined theme sets in bold.
+    /// A reset line split into its lead ("距重置") and its time
+    /// ("2小时 4分"), which an outlined theme sets in bold.
     struct ResetLine: Equatable {
         let lead: String
         let time: String?
 
         init(_ text: String) {
+            if text.hasSuffix(" 后重置") {
+                self.lead = "距重置"
+                self.time = String(text.dropLast(" 后重置".count))
+                return
+            }
             for lead in ["Resets in ", "Resets "] where text.hasPrefix(lead) {
-                self.lead = String(lead.dropLast())
+                self.lead = "距重置"
                 self.time = String(text.dropFirst(lead.count))
                 return
             }

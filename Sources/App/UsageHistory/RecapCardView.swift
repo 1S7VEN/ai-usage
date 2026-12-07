@@ -49,11 +49,11 @@ struct RecapCardView: View {
         }
         .padding(12)
         .surface(.card)
-        .alert("The report could not be saved", isPresented: Binding(
+        .alert("无法保存报告", isPresented: Binding(
             get: { saver.failure != nil },
             set: { if !$0 { saver.dismissFailure() } }
         )) {
-            Button("OK", role: .cancel) {}
+            Button("好", role: .cancel) {}
         } message: {
             Text(saver.failure ?? "")
         }
@@ -65,7 +65,7 @@ struct RecapCardView: View {
                 Image(systemName: "calendar")
                     .popoverFont(9, weight: .bold)
                     .foregroundStyle(theme.textSecondary)
-                Text("RECAP")
+                Text("周期回顾")
                     .popoverFont(8, weight: .medium)
                     .foregroundStyle(theme.textSecondary)
                     .tracking(0.3)
@@ -101,7 +101,7 @@ struct RecapCardView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Save as HTML report")
+        .help("导出 HTML 报告")
     }
 
     /// One range choice, drawn on when it is the one chosen.
@@ -152,7 +152,7 @@ struct RecapCardView: View {
         var parts: [String] = []
         if let tokens = recap.tokens { parts.append("\(UsageFormat.count(Int(tokens))) tokens") }
         if recap.workingTime > 0 { parts.append(UsageFormat.duration(recap.workingTime)) }
-        if recap.sessions > 0 { parts.append("\(recap.sessions) sessions") }
+        if recap.sessions > 0 { parts.append("\(recap.sessions) 次会话") }
         return parts.joined(separator: " · ")
     }
 
@@ -201,13 +201,13 @@ struct RecapCardView: View {
     private func highlights(_ recap: Recap) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             if let model = recap.topModel {
-                highlight("Top model", Text(model.line.displayName))
+                highlight("最常用模型", Text(model.line.displayName))
             }
             if let day = recap.biggestDay {
-                highlight("Biggest day", Text(day.date, format: .dateTime.weekday(.wide).month(.wide).day()))
+                highlight("最高消耗日", Text(day.date, format: .dateTime.weekday(.wide).month(.wide).day()))
             }
             if recap.cacheSavings > 0 {
-                highlight("Cache saved", Text(UsageFormat.money(recap.cacheSavings)))
+                highlight("缓存节省", Text(UsageFormat.money(recap.cacheSavings)))
             }
         }
     }

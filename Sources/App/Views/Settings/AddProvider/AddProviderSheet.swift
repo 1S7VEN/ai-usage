@@ -23,26 +23,26 @@ struct AddProviderSheet: View {
 
         var title: String {
             switch self {
-            case .start: "Start from"
-            case .connect: "Connect"
-            case .map: "Map fields"
-            case .look: "Look"
+            case .start: "选择来源"
+            case .connect: "连接测试"
+            case .map: "字段映射"
+            case .look: "外观命名"
             }
         }
     }
 
     private enum Origin: String, CaseIterable, Identifiable {
-        case api = "API", cli = "CLI", file = "File", copy = "Copy a provider"
+        case api = "API", cli = "CLI 命令", file = "本地文件", copy = "复制已有服务商"
         var id: String { rawValue }
     }
 
     private enum KeyChoice: String, CaseIterable, Identifiable {
-        case apiKey = "API key", environment = "Environment variable", none = "No key"
+        case apiKey = "API 密钥", environment = "环境变量", none = "无需密钥"
         var id: String { rawValue }
     }
 
     private enum MeasureChoice: String, CaseIterable, Identifiable {
-        case percentUsed = "% used", percentLeft = "% left", money = "Money"
+        case percentUsed = "已用百分比", percentLeft = "剩余百分比", money = "金额余额"
         var id: String { rawValue }
     }
 
@@ -98,7 +98,7 @@ struct AddProviderSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Add Provider")
+            Text("添加服务商")
                 .font(theme.font(size: 17, weight: .bold))
             HStack(spacing: 6) {
                 ForEach(visibleSteps, id: \.self) { item in
@@ -119,17 +119,17 @@ struct AddProviderSheet: View {
 
     private var footer: some View {
         HStack {
-            Button("Cancel", action: onDone)
+            Button("取消", action: onDone)
             Spacer()
             if step != .start {
-                Button("Back") { move(by: -1) }
+                Button("上一步") { move(by: -1) }
             }
             if step == .look {
-                Button("Save", action: save)
+                Button("保存", action: save)
                     .keyboardShortcut(.defaultAction)
                     .disabled(draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
             } else {
-                Button("Next") { move(by: 1) }
+                Button("下一步") { move(by: 1) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canAdvance)
             }
@@ -157,7 +157,7 @@ struct AddProviderSheet: View {
 
     private var startStep: some View {
         VStack(alignment: .leading, spacing: 10) {
-            label("START FROM")
+            label("数据来源")
             Picker("", selection: $origin) {
                 ForEach(Origin.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -165,17 +165,17 @@ struct AddProviderSheet: View {
             .labelsHidden()
 
             switch origin {
-            case .api: hint("Ask a URL for usage, with a key you give it.")
-            case .cli: hint("Run a command that prints usage — as text or JSON. It runs with your rights.")
-            case .file: hint("Read a file some tool keeps up to date.")
+            case .api: hint("使用你提供的密钥请求远程 URL 获取用量。")
+            case .cli: hint("运行命令行工具并解析其输出的文本或 JSON，命令将以你的权限执行。")
+            case .file: hint("读取其他工具定时写入的本地文件。")
             case .copy:
-                Picker("Provider", selection: $copySourceId) {
-                    Text("Choose…").tag(String?.none)
+                Picker("服务商", selection: $copySourceId) {
+                    Text("请选择…").tag(String?.none)
                     ForEach(copyableDefinitions, id: \.id) { definition in
                         Text(definition.profile.name).tag(Optional(definition.id))
                     }
                 }
-                hint("The copy fetches and maps the same way, under its own name, as a Custom provider.")
+                hint("复制版本将沿用原服务商的获取与字段映射方式，并以自定义服务商形式保存。")
             }
         }
     }
@@ -206,11 +206,11 @@ struct AddProviderSheet: View {
     private var connectStep: some View {
         switch draft.start {
         case .api:
-            label("URL")
+            label("请求地址 (URL)")
             TextField("https://", text: $draft.url)
                 .textFieldStyle(.roundedBorder)
 
-            label("KEY LOOKUP ORDER")
+            label("密钥读取方式")
             Picker("", selection: $keyChoice) {
                 ForEach(KeyChoice.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -218,49 +218,49 @@ struct AddProviderSheet: View {
             .labelsHidden()
             switch keyChoice {
             case .apiKey:
-                SecureField("Paste the key", text: $apiKey)
+                SecureField("粘贴密钥", text: $apiKey)
                     .textFieldStyle(.roundedBorder)
-                hint("Kept in your Keychain — never in a file, and never exported.")
+                hint("保存在系统钥匙串中 — 绝不写入配置文件或随导出分享。")
             case .environment:
                 TextField("VARIABLE_NAME", text: $environmentVariable)
                     .textFieldStyle(.roundedBorder)
-                hint("Read when ClaudeBar starts; a variable set only in your shell profile isn't visible to it.")
+                hint("在 AI用量 启动时读取；仅在 shell 配置文件中导出的变量可能无法被应用读取。")
             case .none:
                 EmptyView()
             }
 
             if keyChoice != .none {
-                label("SENT AS")
+                label("请求头传递方式")
                 Picker("", selection: $sendsBearer) {
                     Text("Authorization: Bearer").tag(true)
-                    Text("Header").tag(false)
+                    Text("自定义 Header").tag(false)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 if !sendsBearer {
-                    TextField("Header name", text: $headerName)
+                    TextField("Header 名称", text: $headerName)
                         .textFieldStyle(.roundedBorder)
                 }
             }
         case .cli:
-            label("COMMAND")
+            label("执行命令")
             TextField("tool usage --json", text: $draft.command)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
-            hint("ClaudeBar runs this in its own folder, with your rights, each time it refreshes.")
+            hint("AI用量 会在每次刷新时在独立工作目录以你的权限运行此命令。")
         case .file:
-            label("FILE")
+            label("文件路径")
             HStack {
                 TextField("~/.tool/usage.json", text: $draft.path)
                     .textFieldStyle(.roundedBorder)
-                Button("Choose…", action: chooseFile)
+                Button("选择…", action: chooseFile)
             }
         case .copy:
             EmptyView()
         }
 
         HStack(spacing: 8) {
-            Button(isTesting ? "Testing…" : "Test Connection", action: testConnection)
+            Button(isTesting ? "测试中…" : "测试连接", action: testConnection)
                 .disabled(isTesting)
             if let testText {
                 Text(testText)
@@ -272,7 +272,7 @@ struct AddProviderSheet: View {
         .padding(.top, 4)
 
         if let response {
-            label("RESPONSE")
+            label("返回结果")
             Text(response.text.prefix(2_000))
                 .font(.system(size: 10, design: .monospaced))
                 .textSelection(.enabled)
@@ -337,7 +337,7 @@ struct AddProviderSheet: View {
     private var mapStep: some View {
         let fields = response.map(ResponseFields.init) ?? ResponseFields(Response(body: Data()))
 
-        label("WHAT THE NUMBERS MEAN")
+        label("数值含义")
         Picker("", selection: $measure) {
             ForEach(MeasureChoice.allCases) { Text($0.rawValue).tag($0) }
         }
@@ -350,35 +350,35 @@ struct AddProviderSheet: View {
         } else {
             switch measure {
             case .percentUsed:
-                fieldPicker("Used", selection: $draft.used, fields: fields.filter(\.isNumber))
+                fieldPicker("已用", selection: $draft.used, fields: fields.filter(\.isNumber))
             case .percentLeft:
-                fieldPicker("Remaining", selection: $draft.remaining, fields: fields.filter(\.isNumber))
+                fieldPicker("剩余", selection: $draft.remaining, fields: fields.filter(\.isNumber))
             case .money:
-                fieldPicker("Remaining", selection: $draft.remaining, fields: fields.filter(\.isNumber))
-                Toggle("never — a balance (no limit)", isOn: $isBalance)
+                fieldPicker("剩余金额", selection: $draft.remaining, fields: fields.filter(\.isNumber))
+                Toggle("无固定上限 — 账户余额模式", isOn: $isBalance)
                     .onChange(of: isBalance) { _, balance in if balance { draft.limit = nil } }
                 if !isBalance {
-                    fieldPicker("Limit", selection: $draft.limit, fields: fields.filter(\.isNumber))
+                    fieldPicker("总额度", selection: $draft.limit, fields: fields.filter(\.isNumber))
                 }
                 HStack {
-                    Text("Currency").font(theme.font(size: 11))
+                    Text("货币单位").font(theme.font(size: 11))
                     TextField("USD", text: $currency)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 80)
                         .onChange(of: currency) { _, _ in applyMeasure() }
                 }
             }
-            fieldPicker("Resets", selection: $draft.resets, fields: Array(fields), allowsNever: true)
+            fieldPicker("重置时间", selection: $draft.resets, fields: Array(fields), allowsNever: true)
                 .onChange(of: draft.resets) { _, path in
                     let value = fields.first { $0.path == path }
                     draft.resetsFormat = value?.isNumber == true ? .epochSeconds : .iso8601
                 }
         }
 
-        TextField("Quota name", text: $draft.quotaName)
+        TextField("配额名称", text: $draft.quotaName)
             .textFieldStyle(.roundedBorder)
 
-        label("LIVE CARD")
+        label("实时预览卡片")
         Text(livePreview)
             .font(theme.font(size: 13, weight: .semibold))
             .padding(10)
@@ -388,7 +388,7 @@ struct AddProviderSheet: View {
 
     private func textMapping(lines: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            hint("Click the line that holds the percentage.")
+            hint("点击包含百分比的那一行。")
             ForEach(lines.prefix(40), id: \.self) { line in
                 Button {
                     draft.textLabel = Self.label(of: line)
@@ -399,7 +399,7 @@ struct AddProviderSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            TextField("Line label", text: Binding(get: { draft.textLabel ?? "" }, set: { draft.textLabel = $0 }))
+            TextField("行标签前缀", text: Binding(get: { draft.textLabel ?? "" }, set: { draft.textLabel = $0 }))
                 .textFieldStyle(.roundedBorder)
         }
     }
@@ -414,7 +414,7 @@ struct AddProviderSheet: View {
 
     private func fieldPicker(_ title: String, selection: Binding<String?>, fields: [ResponseFields.Field], allowsNever: Bool = false) -> some View {
         Picker(title, selection: selection) {
-            Text(allowsNever ? "never" : "Choose…").tag(String?.none)
+            Text(allowsNever ? "无 / 不重置" : "请选择…").tag(String?.none)
             ForEach(fields, id: \.path) { field in
                 Text("\(field.path)  \(field.value.prefix(30))").tag(Optional(field.path))
             }
@@ -436,11 +436,11 @@ struct AddProviderSheet: View {
     }
 
     private var livePreview: String {
-        guard let response else { return "Test the connection first." }
+        guard let response else { return "请先测试连接。" }
         do {
             let definition = try previewDefinition()
             let usage = try DataSources.make(definition.dataSources[0], providerId: "draft").read(response)
-            guard let quota = usage.quotas.first else { return "No numbers found yet." }
+            guard let quota = usage.quotas.first else { return "暂未解析到数值。" }
             return QuotaPreview.text(quota)
         } catch let missing as ProviderDraft.Missing {
             return missing.localizedDescription
@@ -455,11 +455,11 @@ struct AddProviderSheet: View {
 
     @ViewBuilder
     private var lookStep: some View {
-        label("NAME")
+        label("名称")
         TextField("OpenRouter", text: $draft.name)
             .textFieldStyle(.roundedBorder)
 
-        label("SYMBOL · COLOUR")
+        label("图标 · 主题色")
         HStack(spacing: 10) {
             Image(systemName: draft.symbol ?? baseLook?.symbol ?? "gauge.with.dots.needle.33percent")
                 .font(.system(size: 18))
@@ -476,13 +476,13 @@ struct AddProviderSheet: View {
             if !colorChanged, let base = baseLook?.color { color = base.color(for: colorScheme) }
         }
 
-        label("DASHBOARD (OPTIONAL)")
+        label("控制台网址（可选）")
         TextField("https://", text: $draft.dashboard)
             .textFieldStyle(.roundedBorder)
 
         if needsKeyForCopy {
-            label("API KEY")
-            SecureField("Paste the key", text: $apiKey)
+            label("API 密钥")
+            SecureField("粘贴密钥", text: $apiKey)
                 .textFieldStyle(.roundedBorder)
         }
 

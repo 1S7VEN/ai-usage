@@ -156,15 +156,15 @@ struct RecapReportPage: Encodable {
         let models = recap.models.map(\.line.model)
         let projects = recap.projects.map(\.line.project).filter { !$0.isEmpty }.sorted()
 
-        let byProvider = Split(id: "provider", title: "Where it went", by: "Provider", rows: recap.providers.map {
+        let byProvider = Split(id: "provider", title: "用量分布", by: "服务商", rows: recap.providers.map {
             row(name($0.provider), hue: providers.firstIndex(of: $0.provider).map(hue) ?? "cu",
                 value: $0.value, share: $0.share, change: $0.change, in: unit)
         })
-        let byModel = Split(id: "model", title: "Models", by: "Model", rows: recap.models.map {
+        let byModel = Split(id: "model", title: "模型分布", by: "模型", rows: recap.models.map {
             row($0.line.displayName, hue: ModelColors.index(of: $0.line.model, among: models).map(hue) ?? "cu",
                 value: $0.value, share: $0.share, change: recap.change(of: $0), in: unit)
         })
-        let byProject = Split(id: "project", title: "Projects", by: "Project", rows: recap.projects.map {
+        let byProject = Split(id: "project", title: "项目分布", by: "项目", rows: recap.projects.map {
             row($0.line.displayName, hue: projects.firstIndex(of: $0.line.project).map(hue) ?? "cu",
                 value: $0.value, share: $0.share, change: recap.change(of: $0), in: unit)
         })
@@ -172,7 +172,7 @@ struct RecapReportPage: Encodable {
         var subline: [String] = []
         if let tokens = recap.tokens { subline.append("\(UsageFormat.count(Int(tokens))) tokens") }
         if recap.workingTime > 0 { subline.append(UsageFormat.duration(recap.workingTime)) }
-        if recap.sessions > 0 { subline.append("\(recap.sessions) sessions") }
+        if recap.sessions > 0 { subline.append("\(recap.sessions) 次会话") }
 
         return View(
             total: UsageFormat.value(recap.total, in: unit),
@@ -202,7 +202,7 @@ struct RecapReportPage: Encodable {
                          value: UsageFormat.value($0.value, in: unit))
             }
         }
-        let day = busiest.date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        let day = busiest.date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "zh-Hans")))
         return Hours(rows: activity.days.map { HourRow(known: $0.isKnown, cells: cells($0.hours)) },
                      ofDay: cells(activity.ofDay),
                      peak: "\(day), \(span(busiest.hour.hour)) · \(UsageFormat.value(busiest.hour.value, in: unit))")
@@ -215,20 +215,20 @@ struct RecapReportPage: Encodable {
 
     private static func tiles(of recap: Recap) -> [Fact] {
         var tiles: [Fact] = []
-        if let model = recap.topModel { tiles.append(Fact(k: "Top model", v: model.line.displayName)) }
+        if let model = recap.topModel { tiles.append(Fact(k: "最常用模型", v: model.line.displayName)) }
         if let day = recap.biggestDay {
-            tiles.append(Fact(k: "Biggest day", v: day.date.formatted(.dateTime.weekday(.wide).month(.wide).day())))
+            tiles.append(Fact(k: "最高用量日", v: day.date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "zh-Hans")))))
         }
-        if recap.activeDays > 0 { tiles.append(Fact(k: "Active days", v: "\(recap.activeDays) of \(recap.days.count)")) }
+        if recap.activeDays > 0 { tiles.append(Fact(k: "活跃天数", v: "\(recap.activeDays) / \(recap.days.count) 天")) }
         if let average = recap.dailyAverage {
-            tiles.append(Fact(k: "Per active day", v: UsageFormat.value(average, in: recap.unit)))
+            tiles.append(Fact(k: "活跃日均", v: UsageFormat.value(average, in: recap.unit)))
         }
         if let each = recap.perSession {
-            tiles.append(Fact(k: "Per session", v: UsageFormat.value(each, in: recap.unit)))
+            tiles.append(Fact(k: "单次会话均值", v: UsageFormat.value(each, in: recap.unit)))
         }
-        if recap.cacheSavings > 0 { tiles.append(Fact(k: "Cache saved", v: UsageFormat.money(recap.cacheSavings))) }
+        if recap.cacheSavings > 0 { tiles.append(Fact(k: "缓存节省", v: UsageFormat.money(recap.cacheSavings))) }
         let hit = recap.whole.spend.cacheHitRate
-        if hit > 0 { tiles.append(Fact(k: "Cache hit rate", v: UsageFormat.share(hit))) }
+        if hit > 0 { tiles.append(Fact(k: "缓存命中率", v: UsageFormat.share(hit))) }
         return tiles
     }
 
@@ -236,25 +236,25 @@ struct RecapReportPage: Encodable {
 
     private static func facts(of day: DailyUsageStat, in period: RecapPeriod, priced: Bool) -> DayFacts {
         var facts: [Fact] = []
-        if priced, day.totalCost > 0 { facts.append(Fact(k: "Cost", v: UsageFormat.money(day.totalCost))) }
+        if priced, day.totalCost > 0 { facts.append(Fact(k: "费用", v: UsageFormat.money(day.totalCost))) }
         if day.totalTokens > 0 { facts.append(Fact(k: "Tokens", v: UsageFormat.count(day.totalTokens))) }
-        if day.sessionCount > 0 { facts.append(Fact(k: "Sessions", v: "\(day.sessionCount)")) }
-        if day.workingTime > 0 { facts.append(Fact(k: "Worked", v: UsageFormat.duration(day.workingTime))) }
-        if day.cachedSavings > 0 { facts.append(Fact(k: "Cache saved", v: UsageFormat.money(day.cachedSavings))) }
-        if day.cacheHitRate > 0 { facts.append(Fact(k: "Cache hit rate", v: UsageFormat.share(day.cacheHitRate))) }
+        if day.sessionCount > 0 { facts.append(Fact(k: "会话数", v: "\(day.sessionCount)")) }
+        if day.workingTime > 0 { facts.append(Fact(k: "工作时长", v: UsageFormat.duration(day.workingTime))) }
+        if day.cachedSavings > 0 { facts.append(Fact(k: "缓存节省", v: UsageFormat.money(day.cachedSavings))) }
+        if day.cacheHitRate > 0 { facts.append(Fact(k: "缓存命中率", v: UsageFormat.share(day.cacheHitRate))) }
 
         let label: String
         switch period {
-        case .week: label = day.date.formatted(.dateTime.weekday(.abbreviated))
-        case .month: label = day.date.formatted(.dateTime.day())
+        case .week: label = day.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "zh-Hans")))
+        case .month: label = day.date.formatted(.dateTime.day().locale(Locale(identifier: "zh-Hans")))
         }
-        return DayFacts(label: label, title: day.date.formatted(.dateTime.weekday(.wide).month(.wide).day()),
+        return DayFacts(label: label, title: day.date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "zh-Hans"))),
                         facts: facts)
     }
 
     private static func kinds(of spend: Spend) -> [Fact] {
-        [("Input", spend.inputTokens), ("Output", spend.outputTokens),
-         ("Cache write", spend.cacheCreationTokens), ("Cache read", spend.cacheReadTokens)]
+        [("输入", spend.inputTokens), ("输出", spend.outputTokens),
+         ("缓存写入", spend.cacheCreationTokens), ("缓存读取", spend.cacheReadTokens)]
             .filter { $0.1 > 0 }
             .map { Fact(k: $0.0, v: UsageFormat.count($0.1)) }
     }
@@ -281,7 +281,13 @@ struct RecapReportPage: Encodable {
     }
 
     /// A unit's name in the page's data.
-    private static func id(_ unit: Days.Unit) -> String { unit.label.lowercased() }
+    private static func id(_ unit: Days.Unit) -> String {
+        switch unit {
+        case .cost: "cost"
+        case .tokens: "tokens"
+        case .cache: "cache"
+        }
+    }
 
     /// The stylesheet's class for the palette's hue at `index`, cycled.
     static func hue(_ index: Int) -> String { "c\(index % ModelColors.palette.count + 1)" }

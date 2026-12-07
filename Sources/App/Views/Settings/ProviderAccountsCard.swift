@@ -25,7 +25,7 @@ struct ProviderAccountsCard: View {
             HStack {
                 Image(systemName: "person.2.fill").foregroundStyle(theme.textSecondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Accounts").font(.headline).foregroundStyle(theme.textPrimary)
+                    Text("多账号管理").font(.headline).foregroundStyle(theme.textPrimary)
                     Text(text.count).font(.caption).foregroundStyle(theme.textSecondary)
                 }
                 Spacer()
@@ -53,7 +53,7 @@ struct ProviderAccountsCard: View {
 
             if !text.ways.isEmpty {
                 Button { adding = true } label: {
-                    Label("Add Account", systemImage: "plus.circle")
+                    Label("添加账号", systemImage: "plus.circle")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.glassBorder, style: StrokeStyle(lineWidth: 1, dash: [4])))
@@ -68,21 +68,21 @@ struct ProviderAccountsCard: View {
         .sheet(isPresented: $adding) {
             AddAccountSheet(provider: provider, monitor: monitor).themedSheet()
         }
-        .alert("Rename Account", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Name", text: $newName)
-            Button("Save") { if let renaming { provider.accounts.rename(renaming, to: newName) } }
-            Button("Cancel", role: .cancel) {}
+        .alert("重命名账号", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("名称", text: $newName)
+            Button("保存") { if let renaming { provider.accounts.rename(renaming, to: newName) } }
+            Button("取消", role: .cancel) {}
         } message: {
-            Text("A name for this account. Leave it empty to show its email.")
+            Text("为此账号设置备注名；留空则显示邮箱地址。")
         }
-        .confirmationDialog("Remove Account?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+        .confirmationDialog("确定移除此账号吗？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             presenting: removing) { account in
-            Button("Remove", role: .destructive) { remove(account) }
+            Button("移除", role: .destructive) { remove(account) }
         } message: { account in
             Text(text.removeMessage(for: account))
         }
-        .alert("Sign In Again", isPresented: Binding(get: { reauthMessage != nil }, set: { if !$0 { reauthMessage = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert("重新登录", isPresented: Binding(get: { reauthMessage != nil }, set: { if !$0 { reauthMessage = nil } })) {
+            Button("好", role: .cancel) {}
         } message: {
             Text(reauthMessage ?? "")
         }
@@ -135,15 +135,15 @@ private struct AccountRow: View {
         HStack(spacing: 10) {
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(theme.textTertiary)
-                .help("Drag to reorder")
+                .help("拖动调整顺序")
             if let inUse, inUse.canBeInUse(account) {
                 Button { newSessions.use(account) } label: {
                     Image(systemName: inUse.isInUse(account) ? "largecircle.fill.circle" : "circle")
                         .foregroundStyle(inUse.isInUse(account) ? theme.accentPrimary : theme.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .help("Use for new terminal sessions")
-                .accessibilityLabel(inUse.isInUse(account) ? "In use for new terminal sessions" : "Use for new terminal sessions")
+                .help("设为新终端会话默认账号")
+                .accessibilityLabel(inUse.isInUse(account) ? "当前用于新终端会话" : "设为新终端会话默认账号")
             }
             Text(String(account.displayName.prefix(1)).uppercased())
                 .font(.caption.bold())
@@ -162,31 +162,31 @@ private struct AccountRow: View {
             }
             Spacer(minLength: 8)
             if let left = account.percentLeft {
-                Text("\(Int(left))% left")
+                Text("剩余 \(Int(left))%")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(theme.textSecondary)
             }
             if inUse?.isInUse(account) == true { InUseBadge() }
             if text.needsReauth(account) {
-                Button("Re-auth", action: onReauth)
+                Button("重新登录", action: onReauth)
                     .controlSize(.small)
-                    .help("This login needs signing in again.")
+                    .help("此账号需要重新登录。")
             }
             Button { togglePin() } label: {
                 Image(systemName: isPinned ? "pin.fill" : "pin")
             }
             .buttonStyle(.plain)
             .foregroundStyle(isPinned ? theme.accentPrimary : theme.textTertiary)
-            .help(isPinned ? "Shown in the menu bar" : "Show in the menu bar")
+            .help(isPinned ? "已固定到菜单栏" : "固定到菜单栏")
             Menu {
-                Button("Rename…", action: onRename)
+                Button("重命名…", action: onRename)
                 // The same door the popover's account menu comes through.
-                Button(account.isPaused ? "Resume" : "Pause") {
+                Button(account.isPaused ? "恢复刷新" : "暂停刷新") {
                     if account.isPaused { monitor.resume(account) } else { monitor.pause(account) }
                 }
                 if !account.isDefault {
                     Divider()
-                    Button("Remove…", role: .destructive, action: onRemove)
+                    Button("移除…", role: .destructive, action: onRemove)
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")

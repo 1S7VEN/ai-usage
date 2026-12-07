@@ -55,8 +55,8 @@ struct MenuBarStackedSizeTests {
 
     @Test
     func `should label the sizes Small, Medium and Large`() {
-        #expect(MenuBarStackedSize.small.displayLabel == "Small")
-        #expect(MenuBarStackedSize.medium.displayLabel == "Medium")
-        #expect(MenuBarStackedSize.large.displayLabel == "Large")
+        #expect(MenuBarStackedSize.small.displayLabel == "小号")
+        #expect(MenuBarStackedSize.medium.displayLabel == "中号")
+        #expect(MenuBarStackedSize.large.displayLabel == "大号")
     }
 }

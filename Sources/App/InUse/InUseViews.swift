@@ -32,9 +32,9 @@ struct InUseStrip: View {
 
     /// "New terminal sessions use personal · Desktop & IDE keep their own login".
     private func line(_ login: Account) -> some View {
-        (Text(Image(systemName: "terminal")) + Text(" New terminal sessions use ")
+        (Text(Image(systemName: "terminal")) + Text(" 新终端会话将使用 ")
             + Text(settings.shown(login.displayName)).bold().foregroundColor(theme.textPrimary)
-            + Text(" · Desktop & IDE keep their own login"))
+            + Text(" · 桌面端与 IDE 扩展保持各自登录"))
             .font(theme.font(size: 10, weight: .medium))
             .foregroundStyle(theme.textTertiary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,12 +43,12 @@ struct InUseStrip: View {
     private func suggestion(from: Account, to: Account) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "terminal.fill").foregroundStyle(theme.statusWarning)
-            Text("\(settings.shown(from.displayName)) is low — \(settings.shown(to.displayName)) has \(to.percentLeft.map { "\(Int($0))%" } ?? "more") left")
+            Text("\(settings.shown(from.displayName)) 余量偏低 — \(settings.shown(to.displayName)) 还剩 \(to.percentLeft.map { "\(Int($0))%" } ?? "更多")")
                 .font(theme.font(size: 11, weight: .medium))
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            InUseButton(title: "Use \(settings.shown(to.displayName))", prominent: true) { sessions.use(to) }
+            InUseButton(title: "使用 \(settings.shown(to.displayName))", prominent: true) { sessions.use(to) }
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10).fill(theme.statusWarning.opacity(0.12)))
@@ -65,10 +65,10 @@ struct InUseSetupCard: View {
     var body: some View {
         @Bindable var sessions = sessions
         VStack(alignment: .leading, spacing: 8) {
-            Text("Let ClaudeBar choose the login?")
+            Text("允许 AI用量 切换终端默认账号？")
                 .font(theme.font(size: 13, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
-            Text("One time: ClaudeBar adds these lines to your shell. Each time you run \(sessions.commands.formatted(.list(type: .or))), they start on the login you chose here. Delete them to turn this off.")
+            Text("一次性配置：AI用量 会向你的 Shell 配置文件写入以下几行。之后每次运行 \(sessions.commands.formatted(.list(type: .or))) 时都会使用这里选定的账号，删除这些行即可关闭。")
                 .font(theme.font(size: 11))
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -89,16 +89,16 @@ struct InUseSetupCard: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(theme.glassBackground))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth))
             HStack(spacing: 6) {
-                InUseButton(title: "Add to \(sessions.file.abbreviatingHome)", prominent: true) { sessions.setUp() }
-                InUseButton(title: "Copy — I'll Add It", prominent: false) {
+                InUseButton(title: "写入 \(sessions.file.abbreviatingHome)", prominent: true) { sessions.setUp() }
+                InUseButton(title: "复制代码自行添加", prominent: false) {
                     let lines = sessions.setUpByHand()
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(lines, forType: .string)
                 }
                 Spacer(minLength: 0)
-                InUseButton(title: "Cancel", prominent: false) { sessions.cancel() }
+                InUseButton(title: "取消", prominent: false) { sessions.cancel() }
             }
-            Text("Terminals already open pick it up in a new tab.")
+            Text("已打开的终端在新建标签页后即可生效。")
                 .font(theme.font(size: 10))
                 .foregroundStyle(theme.textTertiary)
         }
@@ -122,8 +122,8 @@ struct InUseSettingsSection: View {
         let variables = inUse.command.environment.keys.sorted().joined(separator: ", ")
         VStack(alignment: .leading, spacing: 10) {
             Divider()
-            Text("New terminal sessions").font(.subheadline.bold()).foregroundStyle(theme.textPrimary)
-            Text("The account marked IN USE above is the one `\(inUse.command.name)` starts with in your terminal. Sessions already running keep theirs; Claude Desktop and IDE extensions keep their own login. If your terminal already sets \(variables), that wins — ClaudeBar only sets it when it's empty.")
+            Text("新终端会话").font(.subheadline.bold()).foregroundStyle(theme.textPrimary)
+            Text("上方标记「当前使用」的账号将作为终端中 `\(inUse.command.name)` 的默认启动账号。已运行的会话不受影响；桌面端和 IDE 扩展也保持各自登录。若终端环境已设置 \(variables)，则以环境变量为准。")
                 .font(.caption).foregroundStyle(theme.textSecondary)
 
             if settingUp || sessions.isWaiting(for: inUse.login) {
@@ -133,32 +133,32 @@ struct InUseSettingsSection: View {
                 HStack(spacing: 6) {
                     Image(systemName: sessions.isSetUp ? "checkmark.circle.fill" : "exclamationmark.triangle")
                         .foregroundStyle(sessions.isSetUp ? theme.statusHealthy : theme.textTertiary)
-                    Text(sessions.isSetUp ? "Shell set up in \(sessions.file.abbreviatingHome)" : "Shell not set up yet")
+                    Text(sessions.isSetUp ? "已在 \(sessions.file.abbreviatingHome) 完成配置" : "尚未配置 Shell")
                         .font(.caption).foregroundStyle(theme.textSecondary)
                     Spacer()
                     if sessions.isSetUp {
-                        Button("Remove") { sessions.turnOff() }.controlSize(.small)
+                        Button("移除") { sessions.turnOff() }.controlSize(.small)
                     } else {
-                        Button("Set Up…") { settingUp = true }.controlSize(.small)
+                        Button("配置…") { settingUp = true }.controlSize(.small)
                     }
                 }
             }
 
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Switch when low").foregroundStyle(theme.textPrimary)
-                    Text("New sessions move to the ticked login with the most left, and ClaudeBar tells you each time.")
+                    Text("低额度时自动切换").foregroundStyle(theme.textPrimary)
+                    Text("当账号余量不足时，新会话自动切换到所选余量最充足的账号，并向你提示。")
                         .font(.caption).foregroundStyle(theme.textSecondary)
                 }
                 Spacer(minLength: 0)
-                Toggle("Switch when low", isOn: $policy.isOn)
+                Toggle("低额度时自动切换", isOn: $policy.isOn)
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
 
             if policy.isOn {
                 HStack {
-                    Text("When the login in use drops below").font(.caption).foregroundStyle(theme.textSecondary)
+                    Text("当当前账号余量低于").font(.caption).foregroundStyle(theme.textSecondary)
                     Picker("", selection: $policy.below) {
                         ForEach([5, 10, 20, 30], id: \.self) { Text("\($0)%").tag($0) }
                     }
@@ -193,14 +193,14 @@ struct InUseBadge: View {
     static func gap(in theme: any AppThemeProvider) -> CGFloat { (inset + theme.cardBorderWidth / 2).rounded() }
 
     var body: some View {
-        Text("IN USE")
+        Text("使用中")
             .font(theme.font(size: 8, weight: .heavy))
             .padding(.horizontal, 6)
             .frame(height: Self.chipHeight(in: theme) - 2 * Self.gap(in: theme))
             .foregroundStyle(theme.textPrimary)
             .background(RoundedRectangle(cornerRadius: max(theme.pillCornerRadius - Self.gap(in: theme), 2))
                 .fill(theme.statusWarning.opacity(0.35)))
-            .accessibilityLabel("In use for new terminal sessions")
+            .accessibilityLabel("当前用于新终端会话")
     }
 }
 

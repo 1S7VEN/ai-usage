@@ -161,7 +161,7 @@ public final class ThemeRegistry {
 /// This is a placeholder - the actual resolution happens in ThemeRegistry.resolveTheme()
 public struct SystemTheme: AppThemeProvider {
     public let id = "system"
-    public let displayName = "System"
+    public let displayName = "跟随系统"
     public let icon = "circle.lefthalf.filled"
     /// Follows macOS: resolved to Light or Dark by `ThemeRegistry.resolveTheme`.
     public let colorScheme: ColorScheme? = nil

@@ -96,7 +96,7 @@ struct DataSourceSection: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                sectionLabel("DATA SOURCE")
+                sectionLabel("数据源")
 
                 Picker("", selection: $kind) {
                     ForEach(text.choices, id: \.kind) { choice in
@@ -155,16 +155,16 @@ struct DataSourceSection: View {
     /// *CLI LOCATION* — saved when the person presses Return or picks a file.
     private func cliLocationRow(_ location: (placeholder: String, help: String)) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionLabel("CLI LOCATION")
+            sectionLabel("CLI 路径")
             HStack(spacing: 6) {
                 TextField(location.placeholder, text: $cliPath)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 10, design: .monospaced))
                     .onSubmit { saveCLIPath() }
-                Button("Choose…") { chooseCLI() }
+                Button("选择…") { chooseCLI() }
                     .controlSize(.small)
                 if provider.configuration.cliPath != nil {
-                    Button("Reset") { cliPath = ""; saveCLIPath() }
+                    Button("重置") { cliPath = ""; saveCLIPath() }
                         .controlSize(.small)
                 }
             }
@@ -192,8 +192,8 @@ struct DataSourceSection: View {
         panel.canChooseDirectories = false
         panel.showsHiddenFiles = true
         panel.treatsFilePackagesAsDirectories = true
-        panel.prompt = "Use"
-        panel.message = "Choose the \(provider.definition.cli ?? provider.name) program."
+        panel.prompt = "使用"
+        panel.message = "请选择 \(provider.definition.cli ?? provider.name) 可执行程序。"
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             cliPath = url.path
@@ -226,7 +226,7 @@ struct DataSourceSection: View {
     private func keyLookup(_ order: String) -> some View {
         let found = provider.hasKey(for: kind)
         return VStack(alignment: .leading, spacing: 6) {
-            sectionLabel("KEY LOOKUP ORDER")
+            sectionLabel("密钥查找顺序")
 
             Text(order)
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -238,7 +238,7 @@ struct DataSourceSection: View {
                     .font(.system(size: 10))
                     .foregroundStyle(found ? theme.statusHealthy : theme.statusWarning)
 
-                Text(found ? "Key found" : "No key found")
+                Text(found ? "已找到密钥" : "未找到密钥")
                     .font(theme.font(size: 9, weight: .semibold))
                     .foregroundStyle(found ? theme.statusHealthy : theme.statusWarning)
             }
@@ -280,7 +280,7 @@ struct DataSourceSection: View {
 
     private var testConnection: some View {
         HStack(spacing: 8) {
-            Button(isTesting ? "Testing…" : "Test Connection") {
+            Button(isTesting ? "测试中…" : "测试连接") {
                 isTesting = true
                 testResult = nil
                 Task {

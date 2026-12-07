@@ -86,7 +86,7 @@ struct SessionsCardView: View {
         ZStack {
             ForEach(Array(targets.prefix(10).enumerated()), id: \.element.id) { index, target in
                 if let key = Self.key(at: index) {
-                    Button("Bring session \(key) forward") { bringForward(target) }
+                    Button("切换至会话 \(key)") { bringForward(target) }
                         .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
                 }
             }
@@ -159,13 +159,13 @@ struct SessionsCardView: View {
                         pickable(sessionRow(session), target: .session(session), in: targets)
                     }
                     if hidden > 0 {
-                        moreButton("+\(hidden) more", numbered: !targets.isEmpty)
+                        moreButton("另有 \(hidden) 个", numbered: !targets.isEmpty)
                     } else if !shown.isEmpty, !card.showsDone, tally.done > 0 {
-                        moreButton("\(tally.done) done ›", numbered: !targets.isEmpty)
+                        moreButton("\(tally.done) 个已完成 ›", numbered: !targets.isEmpty)
                     }
                     if card.showsDone {
                         if !shown.isEmpty, tally.done > 0 {
-                            Text("DONE")
+                            Text("已完成")
                                 .popoverFont(8, weight: .bold, design: theme.fontDesign)
                                 .tracking(1)
                                 .foregroundStyle(theme.textTertiary)
@@ -211,7 +211,7 @@ struct SessionsCardView: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(card.showsDone ? "Hide done sessions" : "Show done sessions")
+        .accessibilityLabel(card.showsDone ? "收起已完成会话" : "展开已完成会话")
     }
 
     /// *1 needs you · 2 working · 5 done*, a kind with none left out; when
@@ -219,13 +219,13 @@ struct SessionsCardView: View {
     private func countLine(_ tally: SessionTally, now: Date) -> some View {
         var parts: [Text] = []
         if tally.needsYou > 0 {
-            parts.append(Text("\(tally.needsYou) needs you").foregroundStyle(theme.color(for: .awaitingInput)).bold())
+            parts.append(Text("\(tally.needsYou) 个待你确认").foregroundStyle(theme.color(for: .awaitingInput)).bold())
         }
-        if tally.working > 0 { parts.append(Text("\(tally.working) working")) }
+        if tally.working > 0 { parts.append(Text("\(tally.working) 个运行中")) }
         if tally.done > 0 {
             let allDone = tally.needsYou == 0 && tally.working == 0
-            let last = sessionMonitor.doneByRepo.first.map { " · finished \(Self.ago($0.lastFinishedAt, now: now))" } ?? ""
-            parts.append(Text("\(tally.done) done" + (allDone ? last : "")))
+            let last = sessionMonitor.doneByRepo.first.map { " · 最近完成 \(Self.ago($0.lastFinishedAt, now: now))" } ?? ""
+            parts.append(Text("\(tally.done) 个已完成" + (allDone ? last : "")))
         }
         let line = parts.dropFirst().reduce(parts.first ?? Text("")) { Text("\($0) · \($1)") }
         return line
@@ -347,9 +347,9 @@ struct SessionsCardView: View {
     static func ago(_ date: Date, now: Date) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(date))) / 60
         switch minutes {
-        case 0: return "just now"
-        case ..<60: return "\(minutes)m ago"
-        default: return minutes % 60 == 0 ? "\(minutes / 60)h ago" : "\(minutes / 60)h \(minutes % 60)m ago"
+        case 0: return "刚刚"
+        case ..<60: return "\(minutes)分钟前"
+        default: return minutes % 60 == 0 ? "\(minutes / 60)小时前" : "\(minutes / 60)小时 \(minutes % 60)分钟前"
         }
     }
 }

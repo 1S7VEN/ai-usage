@@ -83,11 +83,11 @@ struct DeepSeekConfigCard: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Default Account")
+                Text("默认账号")
                     .font(theme.font(size: 14, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
 
-                Text("DeepSeek key and environment variable")
+                Text("DeepSeek API 密钥与环境变量")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             }
@@ -112,7 +112,7 @@ struct DeepSeekConfigCard: View {
                         HStack(spacing: 3) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 9))
-                            Text("Configured")
+                            Text("已配置")
                                 .font(theme.font(size: 9, weight: .semibold))
                         }
                         .foregroundStyle(theme.statusHealthy)
@@ -158,7 +158,7 @@ struct DeepSeekConfigCard: View {
 
             // Environment Variable
             VStack(alignment: .leading, spacing: 6) {
-                Text("API KEY ENV VAR (ALTERNATIVE)")
+                Text("API 密钥环境变量（备选）")
                     .font(theme.font(size: 9, weight: .semibold))
                     .foregroundStyle(theme.textSecondary)
                     .tracking(0.5)
@@ -183,15 +183,15 @@ struct DeepSeekConfigCard: View {
 
             // Token lookup order
             VStack(alignment: .leading, spacing: 4) {
-                Text("API KEY LOOKUP ORDER")
+                Text("密钥查找顺序")
                     .font(theme.font(size: 9, weight: .semibold))
                     .foregroundStyle(theme.textSecondary)
                     .tracking(0.5)
 
-                Text("1. First checks environment variable (default: DEEPSEEK_API_KEY)")
+                Text("1. 优先读取环境变量（默认：DEEPSEEK_API_KEY）")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
-                Text("2. Falls back to API key entered above")
+                Text("2. 其次使用上方手动输入的 API Key")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             }
@@ -201,7 +201,7 @@ struct DeepSeekConfigCard: View {
                 HStack {
                     ProgressView()
                         .scaleEffect(0.7)
-                    Text("Testing connection...")
+                    Text("正在测试连接...")
                         .font(theme.font(size: 11, weight: .medium))
                         .foregroundStyle(theme.textSecondary)
                 }
@@ -211,7 +211,7 @@ struct DeepSeekConfigCard: View {
                         await testDeepSeekConnection()
                     }
                 } label: {
-                    Text("Save & Test Connection")
+                    Text("保存并测试连接")
                         .font(theme.font(size: 11, weight: .medium))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -227,18 +227,18 @@ struct DeepSeekConfigCard: View {
             if let result = deepSeekTestResult {
                 Text(result)
                     .font(theme.font(size: 9, weight: .semibold))
-                    .foregroundStyle(result.contains("Success") ? theme.statusHealthy : theme.statusCritical)
+                    .foregroundStyle(result.contains("成功") ? theme.statusHealthy : theme.statusCritical)
             }
 
             // Help link
             VStack(alignment: .leading, spacing: 4) {
-                Text("Get your API key from the DeepSeek platform")
+                Text("从 DeepSeek 开放平台获取 API Key")
                     .font(theme.font(size: 9, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
 
                 Link(destination: URL(string: "https://platform.deepseek.com/api_keys")!) {
                     HStack(spacing: 3) {
-                        Text("Open DeepSeek API Keys")
+                        Text("打开 DeepSeek API Keys 页面")
                             .font(theme.font(size: 9, weight: .semibold))
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 7, weight: .bold))
@@ -253,12 +253,12 @@ struct DeepSeekConfigCard: View {
                     settings.deepseek.deleteDeepSeekApiKey()
                     hasStoredDeepSeekApiKey = settings.deepseek.hasDeepSeekApiKey()
                     deepSeekApiKeyInput = ""
-                    deepSeekTestResult = hasStoredDeepSeekApiKey ? "Failed: ClaudeBar could not remove the API key securely." : nil
+                    deepSeekTestResult = hasStoredDeepSeekApiKey ? "失败：AI用量 无法安全移除该 API Key。" : nil
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "trash.fill")
                             .font(.system(size: 9))
-                        Text("Remove API Key")
+                        Text("移除 API Key")
                             .font(theme.font(size: 9, weight: .semibold))
                     }
                     .foregroundStyle(theme.statusCritical)
@@ -281,7 +281,7 @@ struct DeepSeekConfigCard: View {
             AppLog.credentials.info("Saving DeepSeek API key for connection test")
             settings.deepseek.saveDeepSeekApiKey(apiKey)
             guard settings.deepseek.getDeepSeekApiKey() == apiKey else {
-                deepSeekTestResult = "Failed: ClaudeBar could not save the API key securely."
+                deepSeekTestResult = "失败：AI用量 无法安全保存该 API Key。"
                 return
             }
             hasStoredDeepSeekApiKey = true
@@ -289,12 +289,12 @@ struct DeepSeekConfigCard: View {
         }
 
         guard let provider = monitor.providers.provider(id: "deepseek") else {
-            deepSeekTestResult = "Failed: DeepSeek provider is not registered"
+            deepSeekTestResult = "失败：未注册 DeepSeek 服务商"
             return
         }
 
         guard await provider.isAvailable(provider.defaultAccount) else {
-            deepSeekTestResult = "Failed: No API key found"
+            deepSeekTestResult = "失败：未找到 API Key"
             return
         }
 
@@ -302,14 +302,14 @@ struct DeepSeekConfigCard: View {
         do {
             _ = try await provider.refresh(provider.defaultAccount)
             AppLog.credentials.info("DeepSeek connection test succeeded")
-            deepSeekTestResult = "Success: Connection verified"
+            deepSeekTestResult = "成功：连接验证通过"
         } catch UsageError.authenticationRequired {
-            let message = "DeepSeek rejected the API key. New keys may take a moment to activate."
+            let message = "DeepSeek 拒绝了该 API Key。新生成的密钥可能需要几分钟才会生效。"
             AppLog.credentials.error("DeepSeek connection test failed: \(message)")
-            deepSeekTestResult = "Failed: \(message)"
+            deepSeekTestResult = "失败：\(message)"
         } catch {
             AppLog.credentials.error("DeepSeek connection test failed: \(error.localizedDescription)")
-            deepSeekTestResult = "Failed: \(error.localizedDescription)"
+            deepSeekTestResult = "失败：\(error.localizedDescription)"
         }
     }
 }

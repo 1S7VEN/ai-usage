@@ -41,8 +41,8 @@ struct PlatformerThemeTests {
 
     @Test func `should say HURRY UP when a quota runs low and GAME OVER when it is empty`() {
         let theme = PlatformerTheme()
-        #expect(theme.statusWord(for: .healthy) == "HEALTHY")
-        #expect(theme.statusWord(for: .warning) == "WARNING")
+        #expect(theme.statusWord(for: .healthy) == "正常")
+        #expect(theme.statusWord(for: .warning) == "偏低")
         #expect(theme.statusWord(for: .critical) == "HURRY UP!")
         #expect(theme.statusWord(for: .depleted) == "GAME OVER")
     }
@@ -64,16 +64,16 @@ struct PlatformerThemeTests {
         #expect(theme.progressStyle == .bar)
         #expect(theme.displayFontScale == 1)
         #expect(theme.customFontName == nil)
-        #expect(theme.statusWord(for: .critical) == "LOW")
-        #expect(theme.statusWord(for: .depleted) == "EMPTY")
+        #expect(theme.statusWord(for: .critical) == "告急")
+        #expect(theme.statusWord(for: .depleted) == "已耗尽")
     }
 
-    @Test func `should give each theme its own line under ClaudeBar's name`() throws {
+    @Test func `should give each theme its own line under AI用量's name`() throws {
         #expect(try #require(ThemeRegistry.shared.theme(for: "light")).tagline == nil)
-        #expect(try #require(ThemeRegistry.shared.theme(for: "cli")).tagline == "> usage monitor")
-        #expect(try #require(ThemeRegistry.shared.theme(for: "christmas")).tagline == "Happy Holidays!")
-        #expect(try #require(ThemeRegistry.shared.theme(for: "pop")).tagline == "Your quotas, the cute way")
-        #expect(PlatformerTheme().tagline == "Your quotas, one level at a time")
+        #expect(try #require(ThemeRegistry.shared.theme(for: "cli")).tagline == "> 用量监控")
+        #expect(try #require(ThemeRegistry.shared.theme(for: "christmas")).tagline == "节日快乐！")
+        #expect(try #require(ThemeRegistry.shared.theme(for: "pop")).tagline == "轻巧直观的配额卡片")
+        #expect(PlatformerTheme().tagline == "一关一关看配额")
     }
 }
 

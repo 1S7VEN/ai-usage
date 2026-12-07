@@ -28,7 +28,7 @@ struct SharePassOverlay: View {
                         .popoverFont(16, weight: .semibold)
                         .foregroundStyle(theme.accentPrimary)
 
-                    Text("Share Claude Code")
+                    Text("分享 Claude Code")
                         .popoverFont(14, weight: .bold)
                         .foregroundStyle(theme.textPrimary)
 
@@ -77,7 +77,7 @@ struct SharePassOverlay: View {
                         HStack(spacing: 5) {
                             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                                 .popoverFont(11, weight: .semibold)
-                            Text(copied ? "Copied!" : "Copy Link")
+                            Text(copied ? "已复制" : "复制链接")
                                 .popoverFont(11, weight: .medium)
                         }
                         .foregroundStyle(.white)
@@ -98,7 +98,7 @@ struct SharePassOverlay: View {
                         HStack(spacing: 5) {
                             Image(systemName: "safari")
                                 .popoverFont(11, weight: .semibold)
-                            Text("Open")
+                            Text("打开")
                                 .popoverFont(11, weight: .medium)
                         }
                         .foregroundStyle(theme.textPrimary)
@@ -117,7 +117,7 @@ struct SharePassOverlay: View {
                 }
 
                 // Help text
-                Text("Share a free week of Claude Code with friends")
+                Text("向好友分享一周免费 Claude Code 体验资格")
                     .popoverFont(10, weight: .semibold)
                     .foregroundStyle(theme.textTertiary)
             }
@@ -181,7 +181,7 @@ struct SharePassErrorOverlay: View {
                         .popoverFont(16, weight: .semibold)
                         .foregroundStyle(theme.statusCritical)
 
-                    Text("Couldn't Get Invitation Link")
+                    Text("无法获取邀请链接")
                         .popoverFont(14, weight: .bold)
                         .foregroundStyle(theme.textPrimary)
 
@@ -203,7 +203,7 @@ struct SharePassErrorOverlay: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text("Invitation links are only available on Claude Max plans.")
+                Text("仅 Claude Max 套餐支持生成邀请链接。")
                     .popoverFont(10, weight: .semibold)
                     .foregroundStyle(theme.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)

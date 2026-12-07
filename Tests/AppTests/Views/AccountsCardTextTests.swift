@@ -22,15 +22,15 @@ struct AccountsCardTextTests {
 
     @Test
     func `should say how many accounts the provider has`() throws {
-        #expect(AccountsCardText(provider: try codex()).count == "1 account")
-        #expect(AccountsCardText(provider: try codex([login("a", folder: "/tmp/a", madeBy: .folder)])).count == "2 accounts")
+        #expect(AccountsCardText(provider: try codex()).count == "1 个账号")
+        #expect(AccountsCardText(provider: try codex([login("a", folder: "/tmp/a", madeBy: .folder)])).count == "2 个账号")
     }
 
     @Test
     func `should offer Codex's ways to add an account, easiest first`() throws {
         let text = AccountsCardText(provider: try codex())
 
-        #expect(text.ways.map(\.label) == ["Sign in with browser", "Choose Signed-in Folder"])
+        #expect(text.ways.map(\.label) == ["通过浏览器登录", "选择已登录配置目录"])
     }
 
     @Test
@@ -44,7 +44,7 @@ struct AccountsCardTextTests {
         let settings = Storage.makeSettings(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("accounts-card-\(UUID().uuidString).json"))
         let provider = ProviderFactory.make(try draft.definition(id: "custom-openrouter"), settings: settings)
 
-        #expect(AccountsCardText(provider: provider).ways.map(\.label) == ["Enter API key"])
+        #expect(AccountsCardText(provider: provider).ways.map(\.label) == ["输入API key"])
     }
 
     @Test
@@ -53,10 +53,10 @@ struct AccountsCardTextTests {
         let provider = try ProviderFactory.make("deepseek", settings: settings,
                                           accounts: [ProviderAccountConfig(accountId: "work", label: "Work", probeConfig: [:], madeBy: .form)])
         let text = AccountsCardText(provider: provider)
-        #expect(text.defaultLoginDescription == "Default account")
-        #expect(text.reauthHelp(for: provider.defaultAccount) == "Update the default account's key in Settings, then refresh.")
-        #expect(text.reauthHelp(for: provider.accounts[1]) == "Remove this account and add it again with a valid key.")
-        #expect(text.removeMessage(for: provider.accounts[1]) == "Removes Work from ClaudeBar and deletes its saved keys.")
+        #expect(text.defaultLoginDescription == "默认账号")
+        #expect(text.reauthHelp(for: provider.defaultAccount) == "请在设置中更新默认账号的密钥，然后刷新。")
+        #expect(text.reauthHelp(for: provider.accounts[1]) == "请移除此账号后使用有效密钥重新添加。")
+        #expect(text.removeMessage(for: provider.accounts[1]) == "从 AI用量 移除「Work」并删除其已保存密钥。")
     }
 
     @Test
@@ -79,8 +79,8 @@ struct AccountsCardTextTests {
         let provider = try codex([login("a", folder: made, madeBy: .signIn), login("b", folder: "/Users/me/codex-b", madeBy: .folder)])
         let text = AccountsCardText(provider: provider)
 
-        #expect(text.removeMessage(for: provider.accounts[1]) == "Removes a@example.com from ClaudeBar and deletes the sign-in ClaudeBar kept for it.")
-        #expect(text.removeMessage(for: provider.accounts[2]) == "Removes b@example.com from ClaudeBar. Its login and folder stay where they are.")
+        #expect(text.removeMessage(for: provider.accounts[1]) == "从 AI用量 移除「a@example.com」并删除 AI用量 为其保存的登录凭证。")
+        #expect(text.removeMessage(for: provider.accounts[2]) == "从 AI用量 移除「b@example.com」，原账号登录及目录保持不变。")
     }
 
     @Test
@@ -90,7 +90,7 @@ struct AccountsCardTextTests {
         let text = AccountsCardText(provider: provider)
 
         #expect(text.reauthHelp(for: provider.accounts[1]) == nil)
-        #expect(text.reauthHelp(for: provider.accounts[2]) == #"Sign in again yourself: CODEX_HOME=/Users/me/codex-b codex -c 'cli_auth_credentials_store="file"' login — then refresh."#)
+        #expect(text.reauthHelp(for: provider.accounts[2]) == #"请手动重新登录：CODEX_HOME=/Users/me/codex-b codex -c 'cli_auth_credentials_store="file"' login — 完成后再刷新。"#)
     }
 
     @Test func `should keep a folder account's folder on removal and ask to sign in with the CLI, not for a new key`() throws {
@@ -100,8 +100,8 @@ struct AccountsCardTextTests {
         let provider = ProviderFactory.make(try ProviderDefinition.parse(Data(json.utf8)), settings: settings, accounts: [account])
         let text = AccountsCardText(provider: provider)
 
-        #expect(text.removeMessage(for: provider.accounts[1]) == "Removes Work from ClaudeBar. Its login and folder stay where they are.")
-        #expect(text.reauthHelp(for: provider.accounts[1]) == "Sign in again in /tmp/work profile with your CLI, then refresh.")
+        #expect(text.removeMessage(for: provider.accounts[1]) == "从 AI用量 移除「Work」，原账号登录及目录保持不变。")
+        #expect(text.reauthHelp(for: provider.accounts[1]) == "请在 /tmp/work profile 中使用你的 CLI 重新登录，然后刷新。")
     }
 
     @Test func `should show the provider's own sign-in hint when the default login's key is refused`() throws {

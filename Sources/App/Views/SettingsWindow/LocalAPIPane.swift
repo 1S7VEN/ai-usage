@@ -20,16 +20,16 @@ struct LocalAPIPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Local API",
-            subtitle: "Answer quota questions on this Mac, read-only, for agents and launchers."
+            title: "本地 API",
+            subtitle: "在本机提供只读配额查询接口，供 Agent 与启动器调用。"
         ) {
             SettingsCard {
                 SettingsRow(
-                    title: "Local API & MCP",
-                    subtitle: "Serves your quota status on 127.0.0.1 only — nothing leaves this Mac, and nothing can be changed through it."
+                    title: "本地 API 与 MCP",
+                    subtitle: "仅监听 127.0.0.1 提供配额状态，数据不会离开本机，也无法通过接口修改任何配置。"
                 ) {
                     SettingsSwitch(isOn: $apiEnabled)
-                        .accessibilityLabel("Local API and MCP")
+                        .accessibilityLabel("本地 API 与 MCP")
                         .onChange(of: apiEnabled) { _, newValue in
                             applyAPIEnabled(newValue)
                         }
@@ -39,14 +39,14 @@ struct LocalAPIPane: View {
                     SettingsRowDivider()
 
                     copyRow(
-                        title: "Add to Claude Code",
+                        title: "添加到 Claude Code",
                         line: "claude mcp add --transport http claudebar \(baseURL)/mcp"
                     )
 
                     SettingsRowDivider()
 
                     copyRow(
-                        title: "Ask from a terminal",
+                        title: "在终端中查询",
                         line: "curl \(baseURL)/status"
                     )
 
@@ -57,7 +57,7 @@ struct LocalAPIPane: View {
                             .fill(theme.statusHealthy)
                             .frame(width: 6, height: 6)
 
-                        Text("Listening on 127.0.0.1:\(port) — routes: /status · /providers · /forecast · /usage/days · /mcp")
+                        Text("正在监听 127.0.0.1:\(port) — 路由：/status · /providers · /forecast · /usage/days · /mcp")
                             .font(theme.font(size: 11, weight: .medium))
                             .foregroundStyle(theme.textSecondary)
                             .textSelection(.enabled)
@@ -87,11 +87,11 @@ struct LocalAPIPane: View {
             title: title,
             subtitle: line
         ) {
-            SettingsActionButton(title: "Copy", iconName: "doc.on.doc", style: .secondary) {
+            SettingsActionButton(title: "复制", iconName: "doc.on.doc", style: .secondary) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(line, forType: .string)
             }
-            .accessibilityLabel("Copy \(title)")
+            .accessibilityLabel("复制「\(title)」命令")
         }
     }
 

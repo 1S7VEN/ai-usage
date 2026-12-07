@@ -17,7 +17,7 @@ struct ProviderSettingsSection: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "slider.horizontal.3").foregroundStyle(theme.textSecondary)
-                Text("Settings").font(.headline).foregroundStyle(theme.textPrimary)
+                Text("参数设置").font(.headline).foregroundStyle(theme.textPrimary)
                 Spacer()
             }
             ForEach(provider.definition.defaultLoginSettings) { setting in
@@ -26,10 +26,10 @@ struct ProviderSettingsSection: View {
                     SettingField(setting: setting, value: Binding(
                         get: { entered[setting.id] ?? provider.configuration.value(of: setting, for: provider.defaultAccount) ?? "" },
                         set: { entered[setting.id] = $0; saved = false }
-                    ), secretPlaceholder: kept ? "Saved in Keychain — type to replace" : nil)
+                    ), secretPlaceholder: kept ? "已保存在钥匙串 — 输入新值即可替换" : nil)
                     if kept {
                         // Forgets what is saved: a key leaves the vault, a value goes back to its default.
-                        Button("Clear") { clear(setting) }
+                        Button("清除") { clear(setting) }
                     }
                 }
             }
@@ -37,9 +37,9 @@ struct ProviderSettingsSection: View {
                 Text(problem).font(.caption).foregroundStyle(theme.statusCritical)
             }
             HStack {
-                if saved { Text("Saved").font(.caption).foregroundStyle(theme.textSecondary) }
+                if saved { Text("已保存").font(.caption).foregroundStyle(theme.textSecondary) }
                 Spacer()
-                Button("Save") { save() }.disabled(entered.isEmpty)
+                Button("保存") { save() }.disabled(entered.isEmpty)
             }
         }
         .padding(14)

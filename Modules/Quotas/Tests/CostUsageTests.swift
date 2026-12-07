@@ -328,18 +328,18 @@ struct BudgetStatusTests {
     // MARK: - Display Properties
 
     @Test
-    func `should badge within budget ON TRACK`() {
-        #expect(BudgetStatus.withinBudget.badgeText == "ON TRACK")
+    func `should badge within budget 预算内`() {
+        #expect(BudgetStatus.withinBudget.badgeText == "预算内")
     }
 
     @Test
-    func `should badge approaching the limit NEAR LIMIT`() {
-        #expect(BudgetStatus.approachingLimit.badgeText == "NEAR LIMIT")
+    func `should badge approaching the limit 接近上限`() {
+        #expect(BudgetStatus.approachingLimit.badgeText == "接近上限")
     }
 
     @Test
-    func `should badge over budget OVER BUDGET`() {
-        #expect(BudgetStatus.overBudget.badgeText == "OVER BUDGET")
+    func `should badge over budget 超出预算`() {
+        #expect(BudgetStatus.overBudget.badgeText == "超出预算")
     }
 
     @Test

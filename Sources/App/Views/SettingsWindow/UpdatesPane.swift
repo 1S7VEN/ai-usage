@@ -75,8 +75,8 @@ struct UpdatesPane: View {
     private var sparkleContent: some View {
         SettingsCard {
             SettingsRow(
-                title: "Check Automatically",
-                subtitle: "Look for new versions in the background."
+                title: "自动检查更新",
+                subtitle: "在后台自动查找新版本。"
             ) {
                 SettingsSwitch(isOn: Binding(
                     get: { sparkleUpdater?.automaticallyChecksForUpdates ?? true },
@@ -87,8 +87,8 @@ struct UpdatesPane: View {
             SettingsRowDivider()
 
             SettingsRow(
-                title: "Include Beta Versions",
-                subtitle: "Get early access to new features."
+                title: "包含测试版 (Beta)",
+                subtitle: "抢先体验新功能。"
             ) {
                 SettingsSwitch(isOn: $settings.receiveBetaUpdates)
             }
@@ -112,7 +112,7 @@ struct UpdatesPane: View {
                                 .font(.system(size: 11, weight: .semibold))
                         }
 
-                        Text(sparkleUpdater?.isCheckingForUpdates == true ? "Checking..." : status.buttonTitle)
+                        Text(sparkleUpdater?.isCheckingForUpdates == true ? "检查中..." : status.buttonTitle)
                             .font(theme.font(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(.white)
@@ -129,9 +129,9 @@ struct UpdatesPane: View {
 
     private var lastCheckText: String {
         if let lastCheck = sparkleUpdater?.lastUpdateCheckDate {
-            return "Last checked: \(lastCheck.formatted(date: .abbreviated, time: .shortened))"
+            return "上次检查：\(lastCheck.formatted(date: .abbreviated, time: .shortened))"
         } else {
-            return "Not checked yet"
+            return "尚未检查"
         }
     }
     #endif

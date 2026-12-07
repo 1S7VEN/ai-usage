@@ -7,11 +7,11 @@ enum QuotaPreview {
     static func text(_ quota: UsageQuota) -> String {
         switch quota.left {
         case .share(let percent):
-            return "\(Int(percent.rounded()))% left"
+            return "剩余 \(Int(percent.rounded()))%"
         case .money(let remaining, let ceiling?):
-            return "\(money(remaining)) of \(money(ceiling))"
+            return "剩余 \(money(remaining)) / \(money(ceiling))"
         case .money(let remaining, nil):
-            return "\(money(remaining)) remaining"
+            return "剩余 \(money(remaining))"
         }
     }
 

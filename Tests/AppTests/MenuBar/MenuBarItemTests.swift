@@ -69,7 +69,7 @@ struct MenuBarItemTests {
         item.show(label, tooltip: "")
 
         #expect(button.toolTip == nil)
-        #expect(button.accessibilityLabel == "ClaudeBar")
+        #expect(button.accessibilityLabel == "AI用量")
     }
 
     @Test func `should open ClaudeBar on a click and close it on the next`() {

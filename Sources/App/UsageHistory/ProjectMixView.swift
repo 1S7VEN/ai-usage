@@ -9,7 +9,7 @@ import DataSources
 struct ProjectMixView: View {
     let days: Days
     /// The card's heading, in the page's words.
-    var title: String = "PROJECTS — LAST YEAR"
+    var title: String = "项目分布 — 近一年"
 
     @Environment(\.appTheme) private var theme
 

@@ -49,9 +49,9 @@ private struct OverviewCounts: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if overview.critical > 0 { count("\(overview.critical) critical", theme.statusCritical) }
-            if overview.warning > 0 { count("\(overview.warning) warning", theme.statusWarning) }
-            if overview.healthy > 0 { count("\(overview.healthy) healthy", theme.statusHealthy) }
+            if overview.critical > 0 { count("\(overview.critical) 告急", theme.statusCritical) }
+            if overview.warning > 0 { count("\(overview.warning) 偏低", theme.statusWarning) }
+            if overview.healthy > 0 { count("\(overview.healthy) 正常", theme.statusHealthy) }
             Spacer(minLength: 0)
         }
     }
@@ -125,7 +125,7 @@ struct OverviewBarRowView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help("Open \(settings.shown(card.name))")
+        .help("打开 \(settings.shown(card.name))")
     }
 }
 
@@ -241,7 +241,7 @@ struct OverviewCardView: View {
                     Spacer(minLength: 0)
                 }
                 HStack {
-                    Text(card.loginCount > 1 ? "\(card.loginCount) accounts" : " ")
+                    Text(card.loginCount > 1 ? "\(card.loginCount) 个账号" : " ")
                     Spacer()
                     if card.badge.showsBadge {
                         Text(card.badge.badgeText(in: theme))
@@ -259,7 +259,7 @@ struct OverviewCardView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help("Open \(settings.shown(card.name))")
+        .help("打开 \(settings.shown(card.name))")
     }
 
     /// The tightest quota as a ring; `--` with no numbers.

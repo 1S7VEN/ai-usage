@@ -17,13 +17,13 @@ struct HooksPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Hooks",
-            subtitle: "Let Claude Code push live session events into ClaudeBar."
+            title: "Hooks 监听",
+            subtitle: "让 Claude Code 将实时会话事件推送至 AI用量。"
         ) {
             SettingsCard {
                 SettingsRow(
                     title: "Claude Code Hooks",
-                    subtitle: "Track Claude Code sessions in real-time. Shows active session status, subagent activity, and task completion."
+                    subtitle: "实时追踪 Claude Code 会话，展示活动会话状态、子代理活动及任务完成情况。"
                 ) {
                     SettingsSwitch(isOn: $hooksEnabled)
                         .accessibilityLabel("Claude Code Hooks")
@@ -39,7 +39,7 @@ struct HooksPane: View {
                         .fill(hooksInstalled ? theme.statusHealthy : theme.textTertiary)
                         .frame(width: 6, height: 6)
 
-                    Text(hooksInstalled ? "Hooks installed in ~/.claude/settings.json" : "Hooks not installed")
+                    Text(hooksInstalled ? "已安装至 ~/.claude/settings.json" : "尚未安装 Hooks")
                         .font(theme.font(size: 11, weight: .medium))
                         .foregroundStyle(theme.textSecondary)
                 }

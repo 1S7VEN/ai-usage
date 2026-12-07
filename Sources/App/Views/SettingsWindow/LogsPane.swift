@@ -9,13 +9,13 @@ struct LogsPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Logs",
-            subtitle: "~/Library/Logs/ClaudeBar/ClaudeBar.log · rotates at 5 MB"
+            title: "日志",
+            subtitle: "~/Library/Logs/ClaudeBar/ClaudeBar.log · 单文件满 5 MB 自动轮转"
         ) {
             SettingsCard {
                 SettingsRow(
-                    title: "Application Log",
-                    subtitle: "Opens ClaudeBar.log in TextEdit. Attach it when reporting issues."
+                    title: "应用运行日志",
+                    subtitle: "在「文本编辑」中打开 ClaudeBar.log，排查或反馈问题时可附上此文件。"
                 ) {
                     Button {
                         NSWorkspace.shared.open(AppLog.logFileURL)
@@ -24,7 +24,7 @@ struct LogsPane: View {
                             Image(systemName: "doc.text")
                                 .font(.system(size: 11, weight: .semibold))
 
-                            Text("Open Log File")
+                            Text("打开日志文件")
                                 .font(theme.font(size: 11, weight: .semibold))
                         }
                         .foregroundStyle(.white)

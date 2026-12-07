@@ -20,9 +20,9 @@ struct CustomProviderCard: View {
         SettingsCard {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Custom provider")
+                    Text("自定义服务商")
                         .font(theme.font(size: 12, weight: .semibold))
-                    Text("Export shares it without keys — they stay in your Keychain. Deleting removes it and forgets its key.")
+                    Text("导出配置仅包含结构定义而不含密钥（密钥仍保存在钥匙串中）。删除则会移除服务商及对应密钥。")
                         .font(theme.font(size: 10, weight: .medium))
                         .foregroundStyle(theme.textTertiary)
                     if let error {
@@ -32,12 +32,12 @@ struct CustomProviderCard: View {
                     }
                 }
                 Spacer()
-                Button("Export…", action: export)
-                Button("Delete Provider…", role: .destructive) { confirming = true }
+                Button("导出…", action: export)
+                Button("删除服务商…", role: .destructive) { confirming = true }
             }
         }
-        .confirmationDialog("Delete \(provider.name)?", isPresented: $confirming) {
-            Button("Delete", role: .destructive, action: delete)
+        .confirmationDialog("确定删除「\(provider.name)」吗？", isPresented: $confirming) {
+            Button("删除", role: .destructive, action: delete)
         }
     }
 

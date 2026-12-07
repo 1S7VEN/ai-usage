@@ -93,9 +93,9 @@ struct LeaderboardJoinView: View {
     private var shareable: [String] { leaderboard.membership.shareableProviders.sorted() }
 
     private var hint: (text: String, color: Color) {
-        if name.isEmpty { return ("3–20 letters, numbers, - or _. Shown publicly.", theme.textTertiary) }
-        if username == nil { return ("Use 3–20 letters, numbers, - or _.", theme.statusCritical) }
-        return ("Shown publicly as @\(name)", theme.statusHealthy)
+        if name.isEmpty { return ("3–20 位字母、数字、- 或 _，将公开显示。", theme.textTertiary) }
+        if username == nil { return ("仅支持 3–20 位字母、数字、- 或 _。", theme.statusCritical) }
+        return ("公开显示为 @\(name)", theme.statusHealthy)
     }
 
     /// Asking to be added to a member, from *Already a member? Add this Mac*.
@@ -115,28 +115,28 @@ struct LeaderboardJoinView: View {
         VStack(spacing: 12) {
             if let by = leaderboard.membership.removedBy {
                 LeaderboardCard {
-                    Text("\(by.label) removed this Mac from your leaderboard devices. Join again, or add this Mac to a member.")
+                    Text("\(by.label) 已将这台 Mac 从排行榜设备中移除。你可以重新加入，或将其添加到现有账号。")
                         .font(theme.font(size: 11, weight: .semibold))
                         .foregroundStyle(theme.statusWarning)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             LeaderboardCard {
-                CardLabel(text: "JOIN THE BOARD")
-                Text("Rank your token usage against other ClaudeBar users")
+                CardLabel(text: "加入排行榜")
+                Text("与其他 AI用量 / ClaudeBar 用户比拼 Token 用量")
                     .font(theme.font(size: 15, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             LeaderboardCard {
-                CardLabel(text: "USERNAME")
+                CardLabel(text: "用户名")
                 HStack(spacing: 4) {
                     Text("@").foregroundStyle(theme.textTertiary)
-                    TextField("", text: $name, prompt: Text("pick-a-name").foregroundStyle(theme.textTertiary))
+                    TextField("", text: $name, prompt: Text("设置昵称").foregroundStyle(theme.textTertiary))
                         .textFieldStyle(.plain)
                         .autocorrectionDisabled()
-                        .accessibilityLabel("Username")
+                        .accessibilityLabel("用户名")
                 }
                 .font(theme.font(size: 13, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
@@ -148,9 +148,9 @@ struct LeaderboardJoinView: View {
                     .font(theme.font(size: 11, weight: .medium))
                     .foregroundStyle(hint.color)
 
-                CardLabel(text: "SHARE TOKENS FROM").padding(.top, 4)
+                CardLabel(text: "分享以下服务商的 TOKEN 用量").padding(.top, 4)
                 if shareable.isEmpty {
-                    Text("No provider on this Mac keeps token logs yet. Claude, Codex, Mistral, Oh My Pi and OpenCode do.")
+                    Text("这台 Mac 上尚无保留 Token 日志的服务商（支持 Claude、Codex、Mistral、Oh My Pi 和 OpenCode）。")
                         .font(theme.font(size: 11))
                         .foregroundStyle(theme.textTertiary)
                 }
@@ -167,22 +167,22 @@ struct LeaderboardJoinView: View {
                     .padding(4)
                 }
 
-                CardLabel(text: "PROFILE LINK (OPTIONAL)").padding(.top, 4)
+                CardLabel(text: "个人主页链接（可选）").padding(.top, 4)
                 ProfileLinkField(platform: $linkPlatform, handle: $linkHandle, offersNone: true)
 
-                CardLabel(text: "THE GLOBE").padding(.top, 4)
-                ProviderPill(providerId: "globe", providerName: "Also show my country on the globe", isSelected: sharesCountry,
+                CardLabel(text: "全球分布").padding(.top, 4)
+                ProviderPill(providerId: "globe", providerName: "在地球仪上展示我的国家/地区", isSelected: sharesCountry,
                              hasData: true, symbol: "globe.europe.africa.fill") { sharesCountry.toggle() }
                     .accessibilityAddTraits(sharesCountry ? .isSelected : [])
                     .padding(.horizontal, 4)
-                Text("Only your country, counted with others, never your city or IP. Off unless you tick it.")
+                Text("仅按请求来源统计国家/地区，绝不记录城市或 IP；未勾选则不启用。")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                DisclosureGroup("Exactly what gets uploaded", isExpanded: $showPayload) {
+                DisclosureGroup("查看实际上传的数据", isExpanded: $showPayload) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Signed as @\(username?.value ?? "you"), hourly. This is today; the first upload sends each of the last 30 days the same way. Nothing else leaves this Mac.")
+                        Text("每小时以 @\(username?.value ?? "你") 签名上传一次。以下为今日内容；首次加入会同步发送近 30 天记录。其余任何数据都不会离开本机。")
                             .font(theme.font(size: 11))
                             .foregroundStyle(theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -215,7 +215,7 @@ struct LeaderboardJoinView: View {
                 Button {
                     Task { await join() }
                 } label: {
-                    Text(isJoining ? "Joining…" : sharing.isEmpty ? "Pick at least one provider" : "Join leaderboard")
+                    Text(isJoining ? "加入中…" : sharing.isEmpty ? "请至少选择一个服务商" : "加入排行榜")
                         .font(theme.font(size: 13, weight: .bold))
                         .foregroundStyle(theme.textOnStatus)
                         .frame(maxWidth: .infinity, minHeight: 32)
@@ -230,7 +230,7 @@ struct LeaderboardJoinView: View {
                 Button {
                     Task { await leaderboard.requestToJoin() }
                 } label: {
-                    Text("Already a member? Add this Mac")
+                    Text("已是成员？添加这台 Mac")
                         .font(theme.font(size: 11, weight: .semibold))
                         .underline()
                         .foregroundStyle(theme.textPrimary)
@@ -239,11 +239,11 @@ struct LeaderboardJoinView: View {
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
                 .disabled(isJoining)
-                .help("Show a code to type on a Mac that's already on the leaderboard")
+                .help("生成绑定码，在已加入排行榜的 Mac 上输入即可关联")
             }
             if let onHide {
                 Button(action: onHide) {
-                    Text("Not for me · hide Leaderboard")
+                    Text("暂不需要 · 隐藏排行榜")
                         .font(theme.font(size: 11, weight: .semibold))
                         .underline()
                         .foregroundStyle(theme.textSecondary)
@@ -251,7 +251,7 @@ struct LeaderboardJoinView: View {
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
-                .help("Hides the Leaderboard tab. Turn it back on in Settings → Leaderboard.")
+                .help("隐藏排行榜标签页，可在「设置 → 排行榜」随时重新开启。")
             }
         }
         .onAppear {
@@ -344,16 +344,16 @@ struct LeaderboardStandingsView: View {
     private var globeHint: some View {
         LeaderboardCard {
             HStack(alignment: .top, spacing: 10) {
-                Text("NEW")
+                Text("新功能")
                     .font(theme.font(size: 9, weight: .heavy))
                     .foregroundStyle(theme.textOnStatus)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(theme.accentPrimary))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("🌍 Put your country on the globe")
+                    Text("🌍 在全球地图上点亮你的国家/地区")
                         .font(theme.font(size: 13, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
-                    Text("Only your country, from where your requests come from, counted with others. Never your city or IP.")
+                    Text("仅根据请求来源统计国家/地区数量，绝不记录城市或 IP。")
                         .font(theme.font(size: 11))
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -367,14 +367,14 @@ struct LeaderboardStandingsView: View {
             }
             HStack(spacing: 8) {
                 Button { Task { try? await membership.setSharesCountry(true) } } label: {
-                    Label("Turn on", systemImage: "globe.europe.africa.fill")
+                    Label("开启", systemImage: "globe.europe.africa.fill")
                         .font(theme.font(size: 11, weight: .bold))
                         .foregroundStyle(theme.textOnStatus)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(Capsule().fill(theme.accentGradient))
                 }
                 .buttonStyle(.plain)
-                Link("See the globe", destination: leaderboard.globePage)
+                Link("查看地球仪", destination: leaderboard.globePage)
                     .font(theme.font(size: 11, weight: .semibold))
             }
         }
@@ -397,12 +397,12 @@ struct LeaderboardStandingsView: View {
             }
             .buttonStyle(.plain)
             if membership.sharesCountry, membership.country != nil {
-                PrivacyEyeBadge(isHidden: $settings.hideLeaderboardCountry, what: "your globe country")
+                PrivacyEyeBadge(isHidden: $settings.hideLeaderboardCountry, what: "你的国家/地区")
             }
             Spacer(minLength: 4)
             Button { leaderboard.toggleTurnOffMenu() } label: {
                 HStack(spacing: 3) {
-                    Text("Turn off")
+                    Text("关闭")
                     Image(systemName: "chevron.down").font(.system(size: 7, weight: .heavy))
                 }
                 .font(theme.font(size: 11, weight: .bold))
@@ -414,17 +414,17 @@ struct LeaderboardStandingsView: View {
             }
             .buttonStyle(.plain)
             .anchorPreference(key: TurnOffAnchorKey.self, value: .bounds) { $0 }
-            .help("Take your country off the globe, pause the Leaderboard, or leave")
+            .help("从地球仪移除国家、暂停排行榜或退出")
         }
         .padding(.horizontal, 4)
     }
 
     private var globeText: String {
         let count = globe?.countryCount ?? 0
-        let countries = count == 0 ? "See where ClaudeBar is used" : count == 1 ? "Members in 1 country" : "Members in \(count) countries"
-        guard membership.sharesCountry else { return count == 0 ? countries : countries + " · see the globe" }
-        let me = membership.country.map { "You're on the globe as \(leaderboardCountryLabel($0, hidden: settings.hideLeaderboardCountry))" }
-            ?? "You're on the globe"
+        let countries = count == 0 ? "查看全球使用分布" : "已有 \(count) 个国家/地区的成员"
+        guard membership.sharesCountry else { return count == 0 ? countries : countries + " · 查看地球仪" }
+        let me = membership.country.map { "已在地球仪展示：\(leaderboardCountryLabel($0, hidden: settings.hideLeaderboardCountry))" }
+            ?? "已在地球仪上展示"
         return count == 0 ? me : "\(me) · \(countries)"
     }
 
@@ -433,12 +433,12 @@ struct LeaderboardStandingsView: View {
     private var rankCard: some View {
         LeaderboardCard {
             HStack(alignment: .firstTextBaseline) {
-                CardLabel(text: (["YOUR RANK", board.period.label] + [board.provider.map { leaderboardProviderName($0, in: monitor) }].compactMap { $0 })
-                    .joined(separator: " · ").uppercased())
+                CardLabel(text: (["我的排名", board.period.label] + [board.provider.map { leaderboardProviderName($0, in: monitor) }].compactMap { $0 })
+                    .joined(separator: " · "))
                 Spacer()
                 if let card = RankCard(you: you, period: board.period, provider: board.provider, board: members) {
                     Button { leaderboard.share(card) } label: {
-                        Label("Share", systemImage: "arrow.up.right")
+                        Label("分享", systemImage: "arrow.up.right")
                             .font(theme.font(size: 11, weight: .bold))
                             .foregroundStyle(theme.textPrimary)
                             .padding(.horizontal, 9).padding(.vertical, 3)
@@ -446,12 +446,12 @@ struct LeaderboardStandingsView: View {
                             .overlay(Capsule().stroke(theme.glassBorder, lineWidth: max(1, theme.cardBorderWidth * 0.6)))
                     }
                     .buttonStyle(.plain)
-                    .help("Share your rank as an image")
+                    .help("生成排名卡片图片并分享")
                 }
             }
             HStack(alignment: .center, spacing: 12) {
                 OutlinedNumber(text: you.map { "#\($0.rank)" } ?? "–", size: 42, color: theme.accentPrimary)
-                    .accessibilityLabel(you.map { "Rank \($0.rank)" } ?? "Not ranked yet")
+                    .accessibilityLabel(you.map { "第 \($0.rank) 名" } ?? "暂未上榜")
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(membership.username.map { leaderboardName($0.value, hidden: settings.hideLeaderboardName) } ?? "")
@@ -459,7 +459,7 @@ struct LeaderboardStandingsView: View {
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
                         // Like every eye in the popover: masks the text beside it on screen.
-                        PrivacyEyeBadge(isHidden: $settings.hideLeaderboardName, what: "your username")
+                        PrivacyEyeBadge(isHidden: $settings.hideLeaderboardName, what: "你的用户名")
                     }
                     Text(tokensLine)
                         .font(theme.font(size: 12, weight: .semibold))
@@ -481,7 +481,7 @@ struct LeaderboardStandingsView: View {
 
     /// Your tokens on this board; nothing claimed before the server has answered for it.
     private var tokensLine: String {
-        guard board.members != nil else { return isLoading ? "Loading…" : "–" }
+        guard board.members != nil else { return isLoading ? "加载中…" : "–" }
         return "\(Self.tokens(you?.total ?? 0)) tokens"
     }
 
@@ -489,12 +489,12 @@ struct LeaderboardStandingsView: View {
     private var gapLine: String? {
         guard let me = you else { return nil }
         if me.rank > 1, let above = members.first(where: { $0.rank == me.rank - 1 }) {
-            return "\(Self.tokens(above.total - me.total)) behind #\(above.rank)"
+            return "距 #\(above.rank) 还差 \(Self.tokens(above.total - me.total))"
         }
         if me.rank == 1, let next = members.first(where: { $0.rank == 2 }) {
-            return "\(Self.tokens(me.total - next.total)) ahead of #2"
+            return "领先 #2 名 \(Self.tokens(me.total - next.total))"
         }
-        return me.rank == 1 ? "Top of the board" : nil
+        return me.rank == 1 ? "榜首第一" : nil
     }
 
     // MARK: The board
@@ -535,7 +535,7 @@ struct LeaderboardStandingsView: View {
                 .lineLimit(2)
             Spacer(minLength: 8)
             Link(destination: leaderboard.boardPage) {
-                Label("Full board", systemImage: "arrow.up.right")
+                Label("完整榜单", systemImage: "arrow.up.right")
                     .font(theme.font(size: 11, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
                     .padding(.horizontal, 10)
@@ -553,11 +553,11 @@ struct LeaderboardStandingsView: View {
     private var isWarning: Bool { membership.holdsCopiedKey || leaderboard.uploader.lastError != nil }
 
     private var status: String {
-        if membership.holdsCopiedKey { return "Not uploading: this Mac has a copy of another Mac's key. Answer above." }
-        if let error = leaderboard.uploader.lastError { return "Upload failed: \(error.errorDescription ?? "")" }
-        if leaderboard.uploader.isUploading { return "Uploading…" }
-        guard let last = membership.lastUpload else { return "Waiting for the first upload" }
-        return "Uploaded \(last.formatted(.relative(presentation: .named))) · hourly"
+        if membership.holdsCopiedKey { return "未上传：此 Mac 复制了其他 Mac 的密钥，请在上方确认。" }
+        if let error = leaderboard.uploader.lastError { return "上传失败：\(error.errorDescription ?? "")" }
+        if leaderboard.uploader.isUploading { return "正在上传…" }
+        guard let last = membership.lastUpload else { return "等待首次上传" }
+        return "上次上传：\(last.formatted(.relative(presentation: .named))) · 每小时"
     }
 
     static func tokens(_ count: Int) -> String {
@@ -586,7 +586,7 @@ private struct YourMix: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("YOUR MIX")
+            Text("用量构成")
                 .font(theme.font(size: 9, weight: .bold))
                 .tracking(1)
                 .foregroundStyle(theme.textTertiary)

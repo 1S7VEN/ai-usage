@@ -24,8 +24,8 @@ struct RefreshReport: Equatable {
     init(age: String?, source: String?, error: Error?, step: DataSourceError.Step?, hasUsage: Bool) {
         isLastSeen = hasUsage && error != nil
         if hasUsage, let age {
-            let when = (error == nil ? "Updated " : "Last seen ") + age
-            freshness = source.map { "\(when) · via \($0)" } ?? when
+            let when = (error == nil ? "更新于 " : "上次成功 ") + age
+            freshness = source.map { "\(when) · 通过 \($0)" } ?? when
         } else {
             freshness = nil
         }
@@ -46,9 +46,9 @@ struct RefreshReport: Equatable {
 
     static func headline(for step: DataSourceError.Step) -> String {
         switch step {
-        case .lookup: "Couldn't read your key"
-        case .fetch: "Couldn't connect"
-        case .mapping: "Couldn't find the numbers"
+        case .lookup: "无法读取凭据或密钥"
+        case .fetch: "无法连接服务"
+        case .mapping: "未能解析用量数据"
         }
     }
 }

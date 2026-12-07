@@ -7,7 +7,7 @@ public struct LightTheme: AppThemeProvider {
     // MARK: - Identity
 
     public let id = "light"
-    public let displayName = "Light"
+    public let displayName = "浅色"
     public let icon = "sun.max.fill"
     public let colorScheme: ColorScheme? = .light
 

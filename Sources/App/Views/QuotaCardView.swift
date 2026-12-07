@@ -44,7 +44,7 @@ struct QuotaCardView: View {
 
             // Value display
             if let dollarText = quota.formattedDollarRemaining {
-                Text("\(dollarText) remaining")
+                Text("剩余 \(dollarText)")
                     .font(.headline)
                     .fontWeight(.semibold)
                     .foregroundStyle(dollarDisplayColor)

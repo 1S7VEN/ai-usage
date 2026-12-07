@@ -161,7 +161,7 @@ public final class StatusExportDriver {
         return ExportPayload(
             enabled: true,
             updatedAt: "",
-            menuBarText: label?.text ?? selected.map(monitor.lineupName(of:)) ?? "ClaudeBar",
+            menuBarText: label?.text ?? selected.map(monitor.lineupName(of:)) ?? "AI用量",
             status: statusString,
             selectedProviderId: monitor.selectedProviderId,
             selectedProviderName: selected.map(monitor.lineupName(of:)),

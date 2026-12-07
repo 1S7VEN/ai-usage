@@ -43,12 +43,12 @@ struct LeaderboardBoardCard: View {
             header
             providerFilter
             if members.isEmpty {
-                Text(failure ?? (isLoading ? "Loading the board…" : "No one is on the board for \(period.label.lowercased()) yet."))
+                Text(failure ?? (isLoading ? "正在加载榜单…" : "\(period.label) 暂无上榜成员。"))
                     .font(theme.font(size: 12))
                     .foregroundStyle(failure == nil ? theme.textTertiary : theme.statusCritical)
             } else {
                 if let failure {
-                    Text("Couldn't update: \(failure)")
+                    Text("更新失败：\(failure)")
                         .font(theme.font(size: 11, weight: .medium))
                         .foregroundStyle(theme.statusWarning)
                         .fixedSize(horizontal: false, vertical: true)
@@ -61,7 +61,7 @@ struct LeaderboardBoardCard: View {
     // MARK: Header and filters
 
     private var title: String {
-        members.count >= 100 ? "TOP 100" : members.count > 1 ? "THE BOARD · \(members.count) MEMBERS" : "THE BOARD"
+        members.count >= 100 ? "TOP 100" : members.count > 1 ? "排行榜 · \(members.count) 位成员" : "排行榜"
     }
 
     /// The label and the period switch side by side when they fit; the
@@ -89,7 +89,7 @@ struct LeaderboardBoardCard: View {
     }
 
     private var periodPicker: some View {
-        InkSegmentedPicker(title: "Period", options: BoardPeriod.allCases, selection: $period, label: \.label)
+        InkSegmentedPicker(title: "周期", options: BoardPeriod.allCases, selection: $period, label: \.label)
             .fixedSize()
     }
 
@@ -102,7 +102,7 @@ struct LeaderboardBoardCard: View {
         if sharedProviders.count > 1 {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
-                    FilterChip(title: "All", isOn: provider == nil) { provider = nil }
+                    FilterChip(title: "全部", isOn: provider == nil) { provider = nil }
                     ForEach(sharedProviders, id: \.id) { shared in
                         FilterChip(title: shared.name, isOn: provider == shared.id) { provider = shared.id }
                     }
@@ -161,7 +161,7 @@ struct LeaderboardBoardCard: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, Self.inset)
-                    .help("Scroll to your place")
+                    .help("滚动到我的排名")
                 }
             }
         }
@@ -185,7 +185,7 @@ struct LeaderboardBoardCard: View {
                 ProfileLinkIcon(link: link, username: member.username)
             }
             if isMe {
-                Text("YOU")
+                Text("我")
                     .font(theme.font(size: 9, weight: .heavy))
                     .foregroundStyle(theme.textOnStatus)
                     .padding(.horizontal, 6)

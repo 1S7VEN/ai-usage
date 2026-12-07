@@ -223,9 +223,9 @@ final class NotifyPublishDriver {
             // has. The backoff is named first because it is the one with a
             // remedy.
             if tileSuppressedUntil != nil {
-                return "Notify! is still holding off Live Activity starts. ClaudeBar will retry on its own."
+                return "Notify! 暂缓启动实时活动，AI用量 将稍后自动重试。"
             }
-            return "Notify! is not serving Home Screen widgets yet. ClaudeBar will try again later."
+            return "Notify! 暂未提供主屏幕小组件服务，AI用量 将稍后重试。"
         }
 
         return await startPublish(payload: payload, decision: decision, at: now).value

@@ -151,7 +151,7 @@ public struct TouchBarActiveProviderBadge: View {
             }
             return name
         }
-        return "ClaudeBar"
+        return "AI用量"
     }
 
     private var statusColor: Color {

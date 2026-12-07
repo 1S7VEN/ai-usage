@@ -9,7 +9,7 @@ import DataSources
 struct UsageInsightsHeatmapView: View {
     let days: Days
     /// The card's heading, in the page's words.
-    var title: String = "USAGE — LAST YEAR"
+    var title: String = "近一年用量热力图"
 
     /// The unit the card reads the range in: the one it opens on.
     private var unit: Days.Unit { days.defaultUnit }
@@ -65,7 +65,7 @@ struct UsageInsightsHeatmapView: View {
                     .font(theme.displayFont(size: 13))
                     .foregroundStyle(theme.textPrimary)
                 if days.cacheSavings > 0 {
-                    Text("Saved \(UsageFormat.money(days.cacheSavings)) by caching")
+                    Text("缓存节省 \(UsageFormat.money(days.cacheSavings))")
                         .font(theme.font(size: 8, weight: .medium))
                         .foregroundStyle(theme.textTertiary)
                 }
@@ -119,7 +119,7 @@ struct UsageInsightsHeatmapView: View {
     private var legend: some View {
         HStack(spacing: 3) {
             Spacer(minLength: 0)
-            Text("less")
+            Text("少")
                 .font(theme.font(size: 8, weight: .medium))
                 .foregroundStyle(theme.textTertiary)
             ForEach(UsageHeatmap.levels, id: \.self) { level in
@@ -127,7 +127,7 @@ struct UsageInsightsHeatmapView: View {
                     .fill(shade(level))
                     .frame(width: 6, height: 6)
             }
-            Text("more")
+            Text("多")
                 .font(theme.font(size: 8, weight: .medium))
                 .foregroundStyle(theme.textTertiary)
         }

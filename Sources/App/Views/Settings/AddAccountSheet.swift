@@ -36,7 +36,7 @@ struct AddAccountSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Add \(provider.name) Account").font(.title3.bold()).foregroundStyle(theme.textPrimary)
+            Text("添加 \(provider.name) 账号").font(.title3.bold()).foregroundStyle(theme.textPrimary)
             content
         }
         .padding(24)
@@ -50,7 +50,7 @@ struct AddAccountSheet: View {
     private var content: some View {
         switch step {
         case .how:
-            Text("How do you want to add it?")
+            Text("选择添加方式：")
                 .font(theme.font(size: 12))
                 .foregroundStyle(theme.textSecondary)
             ForEach(text.ways, id: \.label) { way in
@@ -67,7 +67,7 @@ struct AddAccountSheet: View {
                 }
                 .buttonStyle(.plain)
             }
-            HStack { Spacer(); Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
+            HStack { Spacer(); Button("取消") { dismiss() }.keyboardShortcut(.cancelAction) }
 
         case .form:
             ForEach(text.fields) { setting in
@@ -76,61 +76,61 @@ struct AddAccountSheet: View {
                     set: { entered[setting.id] = $0 }
                 ))
             }
-            Text("Kept for this account only. Keys are saved in your Keychain.")
+            Text("仅用于当前账号，密钥将安全保存在系统钥匙串中。")
                 .font(.caption).foregroundStyle(theme.textSecondary)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Add") { addFromForm() }.keyboardShortcut(.defaultAction)
+                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("添加") { addFromForm() }.keyboardShortcut(.defaultAction)
             }
 
         case .signingIn(let task):
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
-                Text("Finish signing in in your browser…").foregroundStyle(theme.textPrimary)
+                Text("请在浏览器中完成登录…").foregroundStyle(theme.textPrimary)
             }
-            Text("ClaudeBar made a new folder for this login. Your usual \(provider.name) login isn't touched.")
+            Text("AI用量 已为此账号创建独立配置目录，不会影响你原有的 \(provider.name) 登录状态。")
                 .font(.callout).foregroundStyle(theme.textSecondary)
-            HStack { Spacer(); Button("Cancel") { task.cancel(); step = .how }.keyboardShortcut(.cancelAction) }
+            HStack { Spacer(); Button("取消") { task.cancel(); step = .how }.keyboardShortcut(.cancelAction) }
 
         case .verify(let account, let fetch):
             if account.madeBy == .form {
-                check(true, "Saved for this account")
+                check(true, "已为该账号保存配置")
             } else {
-                check(true, "Found a login")
-                check(true, "Signed in as \(account.accountEmail ?? account.displayName)")
+                check(true, "已检测到登录信息")
+                check(true, "已登录：\(account.accountEmail ?? account.displayName)")
             }
             switch fetch {
             case .running:
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Fetching usage…") }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("正在获取用量…") }
             case .passed:
-                check(true, "Fetched usage")
+                check(true, "已成功获取用量")
             case .failed(let reason):
                 check(false, reason)
             }
             HStack {
                 if case .failed = fetch {
-                    Button("Remove") { provider.accounts.remove(account); dismiss() }
+                    Button("移除") { provider.accounts.remove(account); dismiss() }
                     Spacer()
-                    Button("Retry") { verify(account) }
+                    Button("重试") { verify(account) }
                     // Only a login ClaudeBar knows the owner of may stay unchecked.
                     if account.madeBy != .form {
-                        Button("Add anyway") { name = account.accountEmail ?? ""; step = .name(account) }
+                        Button("仍然添加") { name = account.accountEmail ?? ""; step = .name(account) }
                     }
                 } else {
                     Spacer()
-                    Button("Next") { name = account.accountEmail ?? ""; step = .name(account) }
+                    Button("下一步") { name = account.accountEmail ?? ""; step = .name(account) }
                         .keyboardShortcut(.defaultAction)
                         .disabled({ if case .running = fetch { return true }; return false }())
                 }
             }
 
         case .name(let account):
-            Text("Name (optional)").font(.callout).foregroundStyle(theme.textSecondary)
-            TextField(account.accountEmail ?? "Name", text: $name).textFieldStyle(.roundedBorder)
+            Text("备注名称（可选）").font(.callout).foregroundStyle(theme.textSecondary)
+            TextField(account.accountEmail ?? "名称", text: $name).textFieldStyle(.roundedBorder)
             HStack {
                 Spacer()
-                Button("Done") {
+                Button("完成") {
                     provider.accounts.rename(account, to: name == account.accountEmail ? "" : name)
                     dismiss()
                 }
@@ -141,8 +141,8 @@ struct AddAccountSheet: View {
             check(false, message)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Try Again") { step = .how }.keyboardShortcut(.defaultAction)
+                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("重试") { step = .how }.keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -191,8 +191,8 @@ struct AddAccountSheet: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.showsHiddenFiles = true
-        panel.prompt = "Add Account"
-        panel.message = "Choose the folder this \(provider.name) login lives in."
+        panel.prompt = "选择目录"
+        panel.message = "请选择此 \(provider.name) 账号所在的配置目录。"
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             do {

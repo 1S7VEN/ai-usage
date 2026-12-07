@@ -11,10 +11,10 @@ struct PoolTextTests {
     }
 
     @Test func `should say the logins' room together and how many logins it spans`() throws {
-        #expect(PoolText.line(for: try pool(62, 88, 90)) == "240% left across 3 logins")
+        #expect(PoolText.line(for: try pool(62, 88, 90)) == "共 3 个账号合计剩余 240%")
     }
 
     @Test func `should say a sum past a hundred plainly and in whole percent`() throws {
-        #expect(PoolText.line(for: try pool(95.6, 90.2)) == "185% left across 2 logins")
+        #expect(PoolText.line(for: try pool(95.6, 90.2)) == "共 2 个账号合计剩余 185%")
     }
 }

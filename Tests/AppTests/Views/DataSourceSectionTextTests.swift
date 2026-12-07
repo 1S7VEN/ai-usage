@@ -16,10 +16,10 @@ struct DataSourceSectionTextTests {
     func `should title the data source section with the provider's name and that it is built in`() throws {
         let text = DataSourceSectionText(definition: try codex())
 
-        #expect(text.title == "Codex Configuration")
-        #expect(text.subtitle == "Data fetching method for all Codex accounts")
-        #expect(text.origin == "Built in")
-        #expect(DataSourceSectionText(definition: try claude()).subtitle == "Data fetching method for all Claude accounts")
+        #expect(text.title == "Codex 配置")
+        #expect(text.subtitle == "适用于所有 Codex 账号的数据获取方式")
+        #expect(text.origin == "内置")
+        #expect(DataSourceSectionText(definition: try claude()).subtitle == "适用于所有 Claude 账号的数据获取方式")
     }
 
     @Test
@@ -44,32 +44,32 @@ struct DataSourceSectionTextTests {
 
     @Test
     func `should say in one sentence what ClaudeBar tries when a data source is unavailable`() throws {
-        #expect(DataSourceSectionText(definition: try claude()).fallback(for: "api") == "If API is unavailable, ClaudeBar tries CLI.")
-        #expect(DataSourceSectionText(definition: try codex()).fallback(for: "rpc") == "If RPC is unavailable, ClaudeBar tries Terminal.")
+        #expect(DataSourceSectionText(definition: try claude()).fallback(for: "api") == "若 API 不可用，AI用量 将自动尝试 CLI。")
+        #expect(DataSourceSectionText(definition: try codex()).fallback(for: "rpc") == "若 RPC 不可用，AI用量 将自动尝试 Terminal。")
         #expect(DataSourceSectionText(definition: try codex()).fallback(for: "api") == nil)
     }
 
     @Test
     func `should say background refresh is capped at 15 min while Claude's cached API is in use`() throws {
         #expect(DataSourceSectionText(definition: try claude()).cacheNote(for: "api")
-            == "Usage data is cached for 15 min, so background refresh is capped at 15 min while API is in use.")
+            == "用量数据会缓存 15 分钟，因此使用 API 时后台刷新间隔最短限制为 15 分钟。")
         #expect(DataSourceSectionText(definition: try claude()).cacheNote(for: "cli") == nil)
     }
 
     @Test
     func `should say what came back from a connection test, or which step failed`() {
-        #expect(DataSourceSectionText.testResult(.success(Response(status: 200, body: Data()))) == "Connected · 200")
-        #expect(DataSourceSectionText.testResult(.success(Response(text: "screen"))) == "Connected")
+        #expect(DataSourceSectionText.testResult(.success(Response(status: 200, body: Data()))) == "已连接 · 200")
+        #expect(DataSourceSectionText.testResult(.success(Response(text: "screen"))) == "已连接")
         #expect(DataSourceSectionText.testResult(.failure(DataSourceError(.lookup, .authenticationRequired)))
-            .hasPrefix("Couldn't read your key · "))
+            .hasPrefix("无法读取凭据或密钥 · "))
     }
 
     @Test
     func `should say where a provider's CLI is found`() throws {
         let text = DataSourceSectionText(definition: try claude())
 
-        #expect(text.cliLocation?.placeholder == "Found automatically: claude")
-        #expect(text.cliLocation?.help.contains("Add Account") == true)
+        #expect(text.cliLocation?.placeholder == "自动检测到：claude")
+        #expect(text.cliLocation?.help.contains("添加账号") == true)
     }
 
     @Test

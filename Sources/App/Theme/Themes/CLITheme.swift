@@ -10,11 +10,11 @@ public struct CLITheme: AppThemeProvider {
     // MARK: - Identity
 
     public let id = "cli"
-    public let displayName = "CLI"
+    public let displayName = "终端"
     public let icon = "terminal.fill"
     public let colorScheme: ColorScheme? = .dark
-    public let subtitle: String? = "Terminal"
-    public var tagline: String? { "> usage monitor" }
+    public let subtitle: String? = "命令行风格"
+    public var tagline: String? { "> 用量监控" }
     public var textOnAccent: Color { textPrimary }
     /// The outline of the session glyph (`terminal.fill`), so the menu bar
     /// shows one terminal that fills in while Claude Code is working.

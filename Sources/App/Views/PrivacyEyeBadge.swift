@@ -24,7 +24,7 @@ struct PrivacyEyeBadge: View {
                 .overlay(theme.controlShape.stroke(theme.glassBorder, lineWidth: isHidden ? 0 : 1))
         }
         .buttonStyle(.plain)
-        .help(isHidden ? "Show \(what)" : "Hide \(what)")
-        .accessibilityLabel(isHidden ? "Show \(what)" : "Hide \(what)")
+        .help(isHidden ? "显示\(what)" : "隐藏\(what)")
+        .accessibilityLabel(isHidden ? "显示\(what)" : "隐藏\(what)")
     }
 }

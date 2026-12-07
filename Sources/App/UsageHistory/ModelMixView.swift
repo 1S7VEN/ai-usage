@@ -8,7 +8,7 @@ import DataSources
 struct ModelMixView: View {
     let days: Days
     /// The card's heading, in the page's words.
-    var title: String = "MODEL MIX — LAST YEAR"
+    var title: String = "模型分布 — 近一年"
 
     @Environment(\.appTheme) private var theme
 

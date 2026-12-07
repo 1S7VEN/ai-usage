@@ -13,10 +13,10 @@ public struct PlatformerTheme: AppThemeProvider {
     // MARK: - Identity
 
     public let id = "platformer"
-    public let displayName = "Platformer"
+    public let displayName = "像素"
     public let icon = "gamecontroller.fill"
     public let colorScheme: ColorScheme? = .light
-    public let subtitle: String? = "8-bit"
+    public let subtitle: String? = "8-bit 复古"
 
     // MARK: - Palette
 
@@ -81,14 +81,14 @@ public struct PlatformerTheme: AppThemeProvider {
     /// Pixel text: every word in Pixelify Sans, in four weights. Classic:
     /// plain words.
     public var customFontName: String? { textStyle == .themed ? PlatformerFonts.body : nil }
-    public var textStyleName: String? { "Pixel" }
+    public var textStyleName: String? { "像素字体" }
     public func styled(_ style: ThemeTextStyle) -> any AppThemeProvider { PlatformerTheme(textStyle: style, showsRunner: showsRunner) }
     /// Pixel text: big numbers in Press Start 2P. Classic: no pixel face at
     /// all — bold outlined numbers in the system font.
     public var displayFontName: String? { textStyle == .themed ? PlatformerFonts.display : nil }
     /// Press Start 2P is half again as wide as Lilita One.
     public var displayFontScale: CGFloat { 0.6 }
-    public var tagline: String? { "Your quotas, one level at a time" }
+    public var tagline: String? { "一关一关看配额" }
 
     // MARK: - Status
 

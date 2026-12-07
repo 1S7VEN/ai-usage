@@ -9,7 +9,7 @@ public struct LiquidGlassTheme: AppThemeProvider {
     // MARK: - Identity
 
     public let id = "glass"
-    public let displayName = "Liquid Glass"
+    public let displayName = "液态玻璃"
     public let icon = "drop.fill"
     public let colorScheme: ColorScheme? = .dark
 

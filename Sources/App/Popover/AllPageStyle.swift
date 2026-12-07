@@ -20,8 +20,8 @@ public enum AllPageStyle: String, Sendable, CaseIterable {
     /// The word the settings row and the page both use.
     public var displayLabel: String {
         switch self {
-        case .rings: "Rings"
-        case .bars: "Bars"
+        case .rings: "圆环"
+        case .bars: "进度条"
         }
     }
 }

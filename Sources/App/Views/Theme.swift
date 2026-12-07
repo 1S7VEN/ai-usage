@@ -18,13 +18,13 @@ enum ThemeMode: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .light: "Light"
-        case .dark: "Dark"
-        case .system: "System"
-        case .cli: "CLI"
-        case .christmas: "Christmas"
-        case .pop: "Pop"
-        case .platformer: "Platformer"
+        case .light: "浅色"
+        case .dark: "深色"
+        case .system: "跟随系统"
+        case .cli: "终端"
+        case .christmas: "圣诞"
+        case .pop: "波普"
+        case .platformer: "像素"
         }
     }
 
@@ -660,10 +660,10 @@ extension QuotaStatus {
 
     var badgeText: String {
         switch self {
-        case .healthy: "HEALTHY"
-        case .warning: "WARNING"
-        case .critical: "LOW"
-        case .depleted: "EMPTY"
+        case .healthy: "正常"
+        case .warning: "偏低"
+        case .critical: "告急"
+        case .depleted: "已耗尽"
         }
     }
 
@@ -684,12 +684,12 @@ extension ProviderBadgeState {
     /// borrowing "HEALTHY" from a snapshot that does not exist (#259).
     var badgeText: String {
         switch self {
-        case .syncing: "Syncing..."
-        case .unavailable: "UNAVAILABLE"
-        case .notSetUp: "NOT SET UP"
+        case .syncing: "同步中..."
+        case .unavailable: "不可用"
+        case .notSetUp: "未配置"
         case .usageOnly: ""
-        case .awaitingData: "NO DATA"
-        case .paused: "PAUSED"
+        case .awaitingData: "暂无数据"
+        case .paused: "已暂停"
         case .quota(let status): status.badgeText
         }
     }
@@ -804,7 +804,7 @@ struct ThemeSwitcherButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help("Theme: \(themeMode.displayName)")
+        .help("主题：\(themeMode.displayName)")
     }
 
     private func cycleTheme() {

@@ -76,6 +76,6 @@ struct AccountCardView: View {
     /// The eye after the account: masks every account email in the popover
     /// and the menu bar, or shows them again — remembered across launches.
     private var emailMaskBadge: some View {
-        PrivacyEyeBadge(isHidden: $settings.hideAccountEmail, what: "account emails")
+        PrivacyEyeBadge(isHidden: $settings.hideAccountEmail, what: "账号邮箱")
     }
 }

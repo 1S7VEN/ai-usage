@@ -10,24 +10,24 @@ struct UpdateStatus: Equatable {
 
     /// The Updates page's subtitle.
     var summary: String {
-        guard let availableVersion else { return "You're on version \(currentVersion)." }
-        return "You're on version \(currentVersion). Version \(availableVersion) is ready to install."
+        guard let availableVersion else { return "当前版本：\(currentVersion)。" }
+        return "当前版本：\(currentVersion)。版本 \(availableVersion) 已就绪，可安装更新。"
     }
 
     /// The sidebar footer.
     var footer: String {
-        guard let availableVersion else { return "v\(currentVersion) · up to date" }
-        return "v\(currentVersion) · \(availableVersion) available"
+        guard let availableVersion else { return "v\(currentVersion) · 已是最新" }
+        return "v\(currentVersion) · 有新版本 \(availableVersion)"
     }
 
     /// The title of the card that checks or installs.
     var actionTitle: String {
-        guard let availableVersion else { return "Check for Updates" }
-        return "Version \(availableVersion) is available"
+        guard let availableVersion else { return "检查更新" }
+        return "新版本 \(availableVersion) 可用"
     }
 
     /// Its button.
-    var buttonTitle: String { availableVersion == nil ? "Check Now" : "Install Update" }
+    var buttonTitle: String { availableVersion == nil ? "立即检查" : "安装更新" }
 }
 
 extension UpdateStatus {

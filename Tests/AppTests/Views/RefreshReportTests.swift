@@ -11,9 +11,9 @@ import Testing
 struct RefreshReportTests {
     @Test
     func `should say when usage was updated and which data source answered`() {
-        let report = RefreshReport(age: "2m ago", source: "RPC", error: nil, step: nil, hasUsage: true)
+        let report = RefreshReport(age: "2分钟前", source: "RPC", error: nil, step: nil, hasUsage: true)
 
-        #expect(report.freshness == "Updated 2m ago · via RPC")
+        #expect(report.freshness == "更新于 2分钟前 · 通过 RPC")
         #expect(report.failure == nil)
         #expect(report.isLastSeen == false)
     }
@@ -26,17 +26,17 @@ struct RefreshReportTests {
             hasUsage: true
         )
 
-        #expect(report.freshness == "Last seen 3h ago · via API")
+        #expect(report.freshness == "上次成功 3h ago · 通过 API")
         #expect(report.isLastSeen)
-        #expect(report.failure?.headline == "Couldn't read your key")
+        #expect(report.failure?.headline == "无法读取凭据或密钥")
         #expect(report.failure?.detail.contains("Run `codex` in terminal to log in again.") == true)
     }
 
     @Test
     func `should headline each failed step differently, so the person knows where to look`() {
-        #expect(RefreshReport.headline(for: .lookup) == "Couldn't read your key")
-        #expect(RefreshReport.headline(for: .fetch) == "Couldn't connect")
-        #expect(RefreshReport.headline(for: .mapping) == "Couldn't find the numbers")
+        #expect(RefreshReport.headline(for: .lookup) == "无法读取凭据或密钥")
+        #expect(RefreshReport.headline(for: .fetch) == "无法连接服务")
+        #expect(RefreshReport.headline(for: .mapping) == "未能解析用量数据")
     }
 
     @Test

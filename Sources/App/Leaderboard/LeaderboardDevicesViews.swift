@@ -57,17 +57,17 @@ struct LeaderboardDevicesCard: View {
         SettingsCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Devices")
+                    Text("设备列表")
                         .font(theme.font(size: 13, weight: .semibold))
                         .foregroundStyle(theme.textPrimary)
-                    Text("Each Mac or PC on \(membership.username?.description ?? "your membership") signs with its own key. Up to five in use.")
+                    Text("在 \(membership.username?.description ?? "当前会员") 下的每台 Mac 或 PC 都使用独立密钥签名，最多同时启用 5 台。")
                         .font(theme.font(size: 11, weight: .medium))
                         .foregroundStyle(theme.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)
                 if myFirstWeekEnds == nil {
-                    SettingsActionButton(title: "Add a device", iconName: "plus", style: .secondary) {
+                    SettingsActionButton(title: "添加设备", iconName: "plus", style: .secondary) {
                         isAdding.toggle()
                         message = nil
                     }
@@ -77,7 +77,7 @@ struct LeaderboardDevicesCard: View {
             .padding(.bottom, 12)
 
             if listed.isEmpty {
-                Text("Reading your devices…")
+                Text("正在读取设备列表…")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textTertiary)
             }
@@ -86,7 +86,7 @@ struct LeaderboardDevicesCard: View {
                 row(device)
             }
             if let ends = myFirstWeekEnds {
-                Text("This Mac's first week ends \(deviceDay(ends)). Until then it sees only itself, and can't add or remove devices, rename or leave: a device added by mistake can't take over the member.")
+                Text("这台 Mac 的首周保护期将于 \(deviceDay(ends)) 结束。在此之前只能查看本机，不能添加/移除设备、改名或退出。")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -96,7 +96,7 @@ struct LeaderboardDevicesCard: View {
                 SettingsRowDivider()
                 LeaderboardAddDeviceView(membership: membership) { added in
                     isAdding = false
-                    message = ("\(added.label) was added. It waits a week before it can add or remove devices.", false)
+                    message = ("已添加 \(added.label)。新设备需等待一周后才能添加或移除其他设备。", false)
                 }
             }
             if let message {
@@ -116,14 +116,14 @@ struct LeaderboardDevicesCard: View {
         } message: { device in
             Text(removeMessage(device))
         }
-        .confirmationDialog(deletingDaysOf.map { "Delete \($0.label)'s days?" } ?? "",
+        .confirmationDialog(deletingDaysOf.map { "删除 \($0.label) 的上传记录？" } ?? "",
                             isPresented: Binding(get: { deletingDaysOf != nil }, set: { if !$0 { deletingDaysOf = nil } }),
                             presenting: deletingDaysOf) { device in
-            Button("Delete its days", role: .destructive) {
-                run("\(device.label)'s days were deleted.") { try await membership.deleteDays(of: device) }
+            Button("删除记录", role: .destructive) {
+                run("已删除 \(device.label) 的记录。") { try await membership.deleteDays(of: device) }
             }
         } message: { _ in
-            Text("Every day it sent is deleted from the board. Use this when it counted days twice, after a reinstall or a copy.")
+            Text("该设备上传的所有天数都会从榜单删除。适用于重装或复制导致重复统计的情况。")
         }
     }
 
@@ -140,9 +140,9 @@ struct LeaderboardDevicesCard: View {
                     Text(device.label.value)
                         .font(theme.font(size: 13, weight: .semibold))
                         .foregroundStyle(device.isRemoved ? theme.textTertiary : theme.textPrimary)
-                    if isMe { chip("THIS MAC", fill: theme.accentPrimary, text: theme.textOnStatus) }
-                    if firstWeek != nil, !isMe { chip("FIRST WEEK", fill: theme.statusWarning.opacity(0.25), text: theme.textPrimary) }
-                    if device.isRemoved { chip("REMOVED", fill: theme.glassBackground, text: theme.textTertiary) }
+                    if isMe { chip("本机", fill: theme.accentPrimary, text: theme.textOnStatus) }
+                    if firstWeek != nil, !isMe { chip("首周", fill: theme.statusWarning.opacity(0.25), text: theme.textPrimary) }
+                    if device.isRemoved { chip("已移除", fill: theme.glassBackground, text: theme.textTertiary) }
                 }
                 Text(detail(device, firstWeek: firstWeek, isMe: isMe))
                     .font(theme.font(size: 11, weight: .medium))
@@ -151,10 +151,10 @@ struct LeaderboardDevicesCard: View {
             }
             Spacer(minLength: 12)
             if device.isRemoved {
-                SettingsActionButton(title: "Delete its days…", iconName: "trash", style: .secondary) { deletingDaysOf = device }
+                SettingsActionButton(title: "删除记录…", iconName: "trash", style: .secondary) { deletingDaysOf = device }
                     .disabled(isWorking || myFirstWeekEnds != nil)
             } else if !membership.removals(of: device).isEmpty, myFirstWeekEnds == nil || isMe {
-                SettingsActionButton(title: "Remove…", iconName: "minus.circle", style: .secondary) { removing = device }
+                SettingsActionButton(title: "移除…", iconName: "minus.circle", style: .secondary) { removing = device }
                     .disabled(isWorking)
             }
         }
@@ -172,39 +172,39 @@ struct LeaderboardDevicesCard: View {
 
     private func detail(_ device: Device, firstWeek: Date?, isMe: Bool) -> String {
         if let removedAt = device.removedAt {
-            let by = device.removedBy.map { " by \($0.label)" } ?? ""
-            return "Removed \(deviceDay(removedAt))\(by) · its days still count"
+            let by = device.removedBy.map { "（操作设备：\($0.label)）" } ?? ""
+            return "已于 \(deviceDay(removedAt)) 移除\(by) · 历史记录仍保留"
         }
-        let added = "Added \(deviceDay(device.addedAt))"
+        let added = "添加于 \(deviceDay(device.addedAt))"
         guard let firstWeek, !isMe else { return added }
-        return "\(added) · can add or remove devices from \(deviceDay(firstWeek))"
+        return "\(added) · \(deviceDay(firstWeek)) 起可管理设备"
     }
 
     private func removeTitle(_ device: Device) -> String {
-        device.publicKey == me?.publicKey ? "Remove this Mac from \(membership.username?.description ?? "the member")?" : "Remove \(device.label)?"
+        device.publicKey == me?.publicKey ? "从 \(membership.username?.description ?? "当前会员") 移除这台 Mac？" : "移除 \(device.label)？"
     }
 
     private func removeMessage(_ device: Device) -> String {
         if device.publicKey == me?.publicKey {
-            return "Its key stops working and this Mac forgets the membership. The days it sent stay; your other devices go on."
+            return "本机密钥将立即失效并退出该会员，已上传的数据会保留，其他设备不受影响。"
         }
         if membership.removals(of: device).contains(.deletingItsDays) {
-            return "Its key stops working at once. It was added \(device.addedAt.formatted(.relative(presentation: .named))): if it isn't yours, delete the days it sent too."
+            return "其密钥会立即失效。该设备于 \(device.addedAt.formatted(.relative(presentation: .named))) 添加：若非本人设备，建议一并删除其上传记录。"
         }
-        return "Its key stops working at once. The days it sent stay and count; you can delete them afterwards."
+        return "其密钥会立即失效，已上传天数仍会保留统计；后续也可随时删除。"
     }
 
     private func removalTitle(_ removal: Removal, of device: Device) -> String {
         switch removal {
-        case .keepingItsDays: device.publicKey == me?.publicKey ? "Remove this Mac" : "Remove"
-        case .deletingItsDays: "Remove and delete its days"
+        case .keepingItsDays: device.publicKey == me?.publicKey ? "移除本机" : "仅移除设备"
+        case .deletingItsDays: "移除并删除上传记录"
         }
     }
 
     private func remove(_ device: Device, _ removal: Removal) {
         let done = device.publicKey == me?.publicKey
-            ? "This Mac was removed. Its days stay with the member."
-            : removal == .deletingItsDays ? "\(device.label) was removed and its days deleted." : "\(device.label) was removed."
+            ? "已移除本机，历史记录仍保留在会员名下。"
+            : removal == .deletingItsDays ? "已移除 \(device.label) 并删除其上传记录。" : "已移除 \(device.label)。"
         run(done) { try await membership.remove(device, removal) }
     }
 
@@ -238,37 +238,37 @@ struct LeaderboardAddDeviceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Add a device")
+            Text("添加设备")
                 .font(theme.font(size: 13, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
             if let pending {
-                Text("Add “\(pending.device.label)”?")
+                Text("确认添加「\(pending.device.label)」？")
                     .font(theme.font(size: 12, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
-                Text("It asked \(pending.device.requestedAt.formatted(.relative(presentation: .named))) with code \(pending.code.description).")
+                Text("于 \(pending.device.requestedAt.formatted(.relative(presentation: .named))) 使用绑定码 \(pending.code.description) 发起请求。")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textSecondary)
-                Text("Only approve a code you can see on your own Mac. Someone who reads you their code wants to send their days as you.")
+                Text("仅批准你本人 Mac 上显示的绑定码；他人提供的绑定码会以你的名义上传记录。")
                     .font(theme.font(size: 11, weight: .semibold))
                     .foregroundStyle(theme.statusWarning)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    SettingsActionButton(title: "Cancel", iconName: "xmark", style: .secondary) { self.pending = nil; error = nil }
-                    SettingsActionButton(title: "Approve", iconName: "checkmark", style: .prominent, isBusy: isWorking) {
+                    SettingsActionButton(title: "取消", iconName: "xmark", style: .secondary) { self.pending = nil; error = nil }
+                    SettingsActionButton(title: "批准", iconName: "checkmark", style: .prominent, isBusy: isWorking) {
                         approve(pending.code)
                     }
                     .disabled(isWorking)
                 }
             } else {
-                Text("On the new Mac, open the Leaderboard tab and choose Already a member? Add this Mac. Type the code it shows.")
+                Text("在新 Mac 上打开「排行榜」标签页并点击「已是成员？添加这台 Mac」，然后输入显示的绑定码。")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     SettingsTextField(placeholder: "WDJB-MJHT", text: $typed)
                         .frame(width: 140)
-                        .accessibilityLabel("Code shown on the new Mac")
-                    SettingsActionButton(title: "Look up", iconName: "magnifyingglass", style: .prominent, isBusy: isWorking) {
+                        .accessibilityLabel("新 Mac 上显示的绑定码")
+                    SettingsActionButton(title: "查询", iconName: "magnifyingglass", style: .prominent, isBusy: isWorking) {
                         lookUp()
                     }
                     .disabled(DeviceCode(typed) == nil || isWorking)
@@ -322,8 +322,8 @@ struct LeaderboardCopiedKeyView: View {
 
     private var membership: LeaderboardMembership { leaderboard.membership }
     /// The Mac the key came from, as the member's devices name it.
-    private var otherMac: String { membership.thisDevice?.label.value ?? "another Mac" }
-    private var member: String { membership.username?.description ?? "your membership" }
+    private var otherMac: String { membership.thisDevice?.label.value ?? "另一台 Mac" }
+    private var member: String { membership.username?.description ?? "你的会员账号" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -343,38 +343,38 @@ struct LeaderboardCopiedKeyView: View {
 
     private var question: some View {
         VStack(alignment: .leading, spacing: 10) {
-            label("THIS MAC HAS A COPY OF A KEY")
-            Text("This Mac has a copy of \(otherMac)'s leaderboard key")
+            label("检测到重复密钥")
+            Text("这台 Mac 持有与 \(otherMac) 相同的排行榜密钥")
                 .font(theme.font(size: 14, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Migration Assistant or a restore brought it here. Two Macs on one key overwrite each other's days, so this Mac isn't uploading until you choose.")
+            Text("迁移助理或恢复备份可能将密钥带到本机。两台 Mac 共用密钥会互相覆盖上传数据，在确认前本机已暂停上传。")
                 .font(theme.font(size: 11))
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            choice(title: "Both Macs stay in use",
-                   text: "This Mac gets its own key, added as a device of \(member). It uploads from where \(otherMac) left off, and waits a week before it can add or remove devices.",
-                   button: "Make this Mac its own device", prominent: true) { leaderboard.becomeOwnDevice() }
-            choice(title: "The other Mac is gone, or this is it after a repair",
-                   text: "This Mac keeps the key and goes on as \(otherMac). If the other Mac is still in use, the two will overwrite each other's days.",
-                   button: "Keep the key here", prominent: false) { leaderboard.keepKeyHere() }
+            choice(title: "两台 Mac 都继续使用",
+                   text: "为本机生成独立密钥并加入 \(member) 的设备列表，从 \(otherMac) 的进度继续上传；一周后可管理其他设备。",
+                   button: "将本机设为独立设备", prominent: true) { leaderboard.becomeOwnDevice() }
+            choice(title: "原 Mac 已不再使用（或本机为维修后的原机）",
+                   text: "本机继续沿用当前密钥并顶替 \(otherMac)。如果原机仍在使用，两台设备会互相覆盖天数。",
+                   button: "在本机保留此密钥", prominent: false) { leaderboard.keepKeyHere() }
         }
     }
 
     private func firstWeek(_ code: DeviceCode) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            label("MAKE THIS MAC ITS OWN DEVICE")
-            Text("Another of your devices approves this one")
+            label("将本机设为独立设备")
+            Text("请使用你的另一台设备批准本机")
                 .font(theme.font(size: 14, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
-            Text("\(otherMac)'s key was added less than a week ago, so it can't approve. On another device of \(member): Settings → Leaderboard → Devices → Add a device.")
+            Text("\(otherMac) 加入不足一周，暂无审批权限。请在 \(member) 名下的另一台设备中进入：设置 → 排行榜 → 设备列表 → 添加设备。")
                 .font(theme.font(size: 11))
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             LeaderboardCodeView(code: code)
             waiting
             Button { leaderboard.keepKeyHere() } label: {
-                Text("Keep the key here instead")
+                Text("改为直接在本机保留密钥")
                     .font(theme.font(size: 12, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 30)
@@ -388,7 +388,7 @@ struct LeaderboardCopiedKeyView: View {
     private var waiting: some View {
         HStack(spacing: 8) {
             ProgressView().scaleEffect(0.55).frame(width: 14, height: 14)
-            Text("Waiting for approval · the code works for 10 minutes")
+            Text("等待批准 · 绑定码 10 分钟内有效")
                 .font(theme.font(size: 11, weight: .medium))
                 .foregroundStyle(theme.textSecondary)
         }
@@ -473,7 +473,7 @@ struct LeaderboardDeviceAddedCard: View {
     var body: some View {
         LeaderboardCard {
             HStack(alignment: .top) {
-                Text("NEW DEVICE")
+                Text("新设备")
                     .font(theme.font(size: 9, weight: .heavy))
                     .foregroundStyle(theme.textOnStatus)
                     .padding(.horizontal, 6).padding(.vertical, 2)
@@ -483,19 +483,19 @@ struct LeaderboardDeviceAddedCard: View {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
+                .accessibilityLabel("关闭")
             }
-            Text("\(device.label) was added to \(membership.username?.description ?? "your membership")")
+            Text("\(device.label) 已添加到 \(membership.username?.description ?? "你的会员账号")")
                 .font(theme.font(size: 13, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(deviceDay(device.addedAt)). If it isn't yours, remove it: its key stops at once.")
+            Text("\(deviceDay(device.addedAt))。若非本人设备请立即移除，其密钥将马上失效。")
                 .font(theme.font(size: 11))
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                pill("Remove…") { confirming = true }
-                pill("It's mine") { membership.markShown(device) }
+                pill("移除…") { confirming = true }
+                pill("是我本人的") { membership.markShown(device) }
             }
             if let error {
                 Text(error)
@@ -504,9 +504,9 @@ struct LeaderboardDeviceAddedCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .confirmationDialog("Remove \(device.label)?", isPresented: $confirming) {
+        .confirmationDialog("移除 \(device.label)？", isPresented: $confirming) {
             ForEach(membership.removals(of: device), id: \.self) { removal in
-                Button(removal == .deletingItsDays ? "Remove and delete its days" : "Remove", role: .destructive) {
+                Button(removal == .deletingItsDays ? "移除并删除上传记录" : "移除", role: .destructive) {
                     Task { @MainActor in
                         do {
                             try await membership.remove(device, removal)
@@ -519,8 +519,8 @@ struct LeaderboardDeviceAddedCard: View {
             }
         } message: {
             Text(membership.removals(of: device).contains(.deletingItsDays)
-                 ? "Its key stops working at once. If it isn't yours, delete the days it sent too."
-                 : "Its key stops working at once. The days it sent stay and count.")
+                 ? "其密钥会立即失效；若非本人设备，建议一并删除它上传的天数。"
+                 : "其密钥会立即失效，已上传天数仍会保留。")
         }
     }
 
@@ -556,7 +556,7 @@ struct LeaderboardAddThisMacView: View {
 
     var body: some View {
         LeaderboardCard {
-            Text("ADD THIS MAC")
+            Text("添加这台 MAC")
                 .font(theme.font(size: 10, weight: .bold))
                 .tracking(1)
                 .foregroundStyle(theme.textSecondary)
@@ -583,40 +583,40 @@ struct LeaderboardAddThisMacView: View {
 
     private func waiting(_ request: DeviceRequest) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Type this on a Mac that's on the leaderboard")
+            Text("请在已加入排行榜的 Mac 上输入此绑定码")
                 .font(theme.font(size: 14, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             LeaderboardCodeView(code: request.code)
-            Text("There: Settings → Leaderboard → Devices → Add a device. This Mac is called \(membership.suggestedLabel).")
+            Text("路径：设置 → 排行榜 → 设备列表 → 添加设备。本机名称为 \(membership.suggestedLabel)。")
                 .font(theme.font(size: 11))
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 ProgressView().scaleEffect(0.55).frame(width: 14, height: 14)
-                Text("Waiting for approval · the code works for 10 minutes")
+                Text("等待批准 · 绑定码 10 分钟内有效")
                     .font(theme.font(size: 11, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
             }
-            wideButton("Cancel", prominent: false) { leaderboard.cancelRequest() }
+            wideButton("取消", prominent: false) { leaderboard.cancelRequest() }
         }
     }
 
     private func approved(_ member: Username) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Approved for \(member.description)")
+            Text("已获准加入 \(member.description)")
                 .font(theme.font(size: 14, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
-            Text("Is that you? Nothing is kept or uploaded until you say so.")
+            Text("确认是你本人操作吗？在你确认前不会保存或上传任何数据。")
                 .font(theme.font(size: 11))
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("SHARE TOKENS FROM")
+            Text("分享以下服务商的 TOKEN 用量")
                 .font(theme.font(size: 10, weight: .bold))
                 .tracking(1)
                 .foregroundStyle(theme.textSecondary)
             if shareable.isEmpty {
-                Text("No provider on this Mac keeps token logs yet. Claude, Codex, Mistral, Oh My Pi and OpenCode do.")
+                Text("这台 Mac 上尚无保留 Token 日志的服务商（支持 Claude、Codex、Mistral、Oh My Pi 和 OpenCode）。")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -633,7 +633,7 @@ struct LeaderboardAddThisMacView: View {
                 }
                 .padding(4)
             }
-            wideButton(sharing.isEmpty ? "Pick at least one provider" : "Join as \(member.description)", prominent: true) {
+            wideButton(sharing.isEmpty ? "请至少选择一个服务商" : "以 \(member.description) 身份加入", prominent: true) {
                 do {
                     try leaderboard.joinThroughRequest(sharing: sharing)
                 } catch {
@@ -642,7 +642,7 @@ struct LeaderboardAddThisMacView: View {
             }
             .disabled(sharing.isEmpty || isWorking)
             .opacity(sharing.isEmpty ? 0.5 : 1)
-            textButton("That's not me · remove this Mac") {
+            textButton("不是我 · 移除这台 Mac") {
                 isWorking = true
                 Task { @MainActor in
                     defer { isWorking = false }
@@ -654,11 +654,11 @@ struct LeaderboardAddThisMacView: View {
 
     private var expired: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("The code expired before it was approved.")
+            Text("绑定码在获批前已过期。")
                 .font(theme.font(size: 12, weight: .semibold))
                 .foregroundStyle(theme.statusCritical)
-            wideButton("Get a new code", prominent: true) { Task { await leaderboard.requestToJoin() } }
-            textButton("Back to joining") { leaderboard.cancelRequest() }
+            wideButton("重新获取绑定码", prominent: true) { Task { await leaderboard.requestToJoin() } }
+            textButton("返回") { leaderboard.cancelRequest() }
         }
     }
 
@@ -668,8 +668,8 @@ struct LeaderboardAddThisMacView: View {
                 .font(theme.font(size: 12, weight: .semibold))
                 .foregroundStyle(theme.statusCritical)
                 .fixedSize(horizontal: false, vertical: true)
-            wideButton("Try again", prominent: true) { Task { await leaderboard.requestToJoin() } }
-            textButton("Back to joining") { leaderboard.cancelRequest() }
+            wideButton("重试", prominent: true) { Task { await leaderboard.requestToJoin() } }
+            textButton("返回") { leaderboard.cancelRequest() }
         }
     }
 
@@ -707,7 +707,7 @@ struct LeaderboardAddThisMacView: View {
 @MainActor
 func leaderboardRefusedLine(_ refused: [RefusedDay], monitor: QuotaMonitor) -> String? {
     guard let first = refused.min(by: { $0.day < $1.day }) else { return nil }
-    let more = refused.count > 1 ? " (and \(refused.count - 1) more)" : ""
+    let more = refused.count > 1 ? "（另有 \(refused.count - 1) 天）" : ""
     let day = deviceDay(fromDay: first.day).map { deviceDay($0) } ?? first.day
-    return "\(leaderboardProviderName(first.provider, in: monitor)) on \(day) wasn't counted\(more): \(first.why). Sent again each hour for 30 days."
+    return "\(leaderboardProviderName(first.provider, in: monitor)) 在 \(day) 未被计入\(more)：\(first.why)。每小时将重试 30 天。"
 }

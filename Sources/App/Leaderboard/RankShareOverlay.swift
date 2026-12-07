@@ -34,7 +34,7 @@ struct RankShareOverlay: View {
 
             VStack(spacing: 12) {
                 HStack {
-                    Text("Share my rank")
+                    Text("分享我的排名")
                         .font(theme.font(size: 15, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
                     Spacer()
@@ -47,14 +47,14 @@ struct RankShareOverlay: View {
 
                 preview
 
-                option("Shape") {
-                    Picker("Shape", selection: $shape) {
-                        Text("Square").tag(RankCard.Shape.square)
-                        Text("Wide").tag(RankCard.Shape.wide)
+                option("形状") {
+                    Picker("形状", selection: $shape) {
+                        Text("方形").tag(RankCard.Shape.square)
+                        Text("宽幅").tag(RankCard.Shape.wide)
                     }
                 }
-                option("Name") {
-                    Picker("Name", selection: $masksName) {
+                option("用户名") {
+                    Picker("用户名", selection: $masksName) {
                         Text(leaderboardName(card.username, hidden: false)).tag(false)
                         Text(leaderboardName(card.username, hidden: true)).tag(true)
                     }
@@ -62,7 +62,7 @@ struct RankShareOverlay: View {
 
                 actions
 
-                Text("An image of what's on your card. Nothing is uploaded; the board's address is printed on it.")
+                Text("生成当前排名卡片的本地截图，不会自动上传；图片底部附带榜单地址。")
                     .font(theme.font(size: 10))
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -101,11 +101,11 @@ struct RankShareOverlay: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
-            actionButton(copied ? "Copied" : "Copy image", systemImage: copied ? "checkmark" : "doc.on.doc", primary: true) { copy() }
-            actionButton("Save…", systemImage: "square.and.arrow.down", primary: false) { save() }
+            actionButton(copied ? "已复制" : "复制图片", systemImage: copied ? "checkmark" : "doc.on.doc", primary: true) { copy() }
+            actionButton("保存…", systemImage: "square.and.arrow.down", primary: false) { save() }
             if let png = image.png(), let rendered = NSImage(data: png) {
-                ShareLink(item: Image(nsImage: rendered), preview: SharePreview("My ClaudeBar rank", image: Image(nsImage: rendered))) {
-                    actionLabel("Share…", systemImage: "square.and.arrow.up", primary: false)
+                ShareLink(item: Image(nsImage: rendered), preview: SharePreview("我的 AI用量 排名", image: Image(nsImage: rendered))) {
+                    actionLabel("分享…", systemImage: "square.and.arrow.up", primary: false)
                 }
                 .buttonStyle(.plain)
             }

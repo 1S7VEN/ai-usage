@@ -10,29 +10,29 @@ extension RecapRange: Identifiable {
     /// The chip's name.
     var title: String {
         switch self {
-        case .this(let period): "This \(period.word)"
-        case .last(let period): "Last \(period.word)"
+        case .this(let period): "本\(period.word)"
+        case .last(let period): "上\(period.word)"
         }
     }
 
     /// What its change is against — the period before the one it names.
     var comparedWith: String {
         switch self {
-        case .this(let period): "vs last \(period.word)"
-        case .last(let period): "vs the \(period.word) before"
+        case .this(let period): "较上\(period.word)"
+        case .last(let period): "较前一\(period.word)"
         }
     }
 
     /// What the card says when the range held nothing — never zeros.
-    var emptyNote: String { "Nothing \(title.lowercased())." }
+    var emptyNote: String { "\(title)无记录。" }
 }
 
 extension RecapPeriod {
-    /// The period's word, in the pieces that say *the week* or *the month*.
+    /// The period's word, in the pieces that say *周* or *月*.
     var word: String {
         switch self {
-        case .week: "week"
-        case .month: "month"
+        case .week: "周"
+        case .month: "月"
         }
     }
 }

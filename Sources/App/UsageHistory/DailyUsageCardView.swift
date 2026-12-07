@@ -183,9 +183,9 @@ enum DailyUsageMetric {
 
     var label: String {
         switch self {
-        case .cost: return "Cost Usage"
-        case .tokens: return "Token Usage"
-        case .workingTime: return "Working Time"
+        case .cost: return "费用统计"
+        case .tokens: return "Token 用量"
+        case .workingTime: return "工作时长"
         }
     }
 
@@ -199,9 +199,9 @@ enum DailyUsageMetric {
 
     var unitLabel: String {
         switch self {
-        case .cost: return "Spent"
+        case .cost: return "花费"
         case .tokens: return "Tokens"
-        case .workingTime: return "Duration"
+        case .workingTime: return "时长"
         }
     }
 

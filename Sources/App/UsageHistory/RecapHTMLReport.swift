@@ -35,7 +35,7 @@ struct RecapHTMLReport {
     }
 
     /// The name the save panel offers.
-    var fileName: String { "Usage recap — \(range.title)" }
+    var fileName: String { "用量回顾 — \(range.title)" }
 
     /// What the page shows, in every unit the recap offers.
     private var page: RecapReportPage { RecapReportPage(recap: recap, range: range, name: name) }
@@ -61,11 +61,11 @@ struct RecapHTMLReport {
     private var head: String {
         """
         <!doctype html>
-        <html lang="en">
+        <html lang="zh-Hans">
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>\(Self.escape(fileName)) · ClaudeBar</title>
+        <title>\(Self.escape(fileName)) · AI用量</title>
         <style>\(Self.stylesheet)</style>
         </head>
         <body>
@@ -73,20 +73,20 @@ struct RecapHTMLReport {
     }
 
     private var header: String {
-        let stamp = Self.escape(written.formatted(.dateTime.month().day().hour().minute()))
+        let stamp = Self.escape(written.formatted(.dateTime.month().day().hour().minute().locale(Locale(identifier: "zh-Hans"))))
         return [
             "<header>",
-            #"  <div class="eyebrow">ClaudeBar · Usage recap</div>"#,
+            #"  <div class="eyebrow">AI用量 · 用量回顾</div>"#,
             #"  <h1>\#(Self.escape(range.title))</h1>"#,
             #"  <div class="when">\#(when)</div>"#,
-            #"  <div class="stamp">\#(stamp) · written on this Mac</div>"#,
+            #"  <div class="stamp">\#(stamp) · 生成于本机</div>"#,
             "</header>",
         ].joined(separator: "\n")
     }
 
     /// The days the recap sums, first to last.
     private var when: String {
-        let style = Date.FormatStyle().weekday(.wide).month(.wide).day()
+        let style = Date.FormatStyle().weekday(.wide).month(.wide).day().locale(Locale(identifier: "zh-Hans"))
         return Self.escape("\(recap.range.first.formatted(style)) – \(recap.range.last.formatted(style.year()))")
     }
 
@@ -104,11 +104,11 @@ struct RecapHTMLReport {
     private func body(_ page: RecapReportPage, _ view: RecapReportPage.View) -> String {
         let sections = [
             lead(view),
-            section("Day by day", daysMarkup(page, view)),
-            view.hours.map { section("Hour by hour", hoursMarkup(page, $0)) } ?? "",
+            section("每日趋势", daysMarkup(page, view)),
+            view.hours.map { section("分时段分布", hoursMarkup(page, $0)) } ?? "",
             view.splits.map { section($0.title, rowsMarkup($0)) }.joined(separator: "\n"),
-            section("Tokens by kind", tilesMarkup(page.tokens)),
-            section("Highlights", tilesMarkup(view.tiles)),
+            section("Token 分类", tilesMarkup(page.tokens)),
+            section("亮点汇总", tilesMarkup(view.tiles)),
         ].filter { !$0.isEmpty }.joined(separator: "\n")
         return """
         <div id="static" class="sections">
@@ -120,7 +120,7 @@ struct RecapHTMLReport {
     }
 
     private func lead(_ view: RecapReportPage.View) -> String {
-        var lead = #"  <section><h2>The \#(range.period.word)</h2>"#
+        var lead = #"  <section><h2>整\#(range.period.word)概览</h2>"#
         lead += #"<div class="lead"><span class="total">\#(view.total)</span>"#
         lead += #"<span class="cap">\#(view.caption)</span>"#
         if let change = view.change {
@@ -164,24 +164,24 @@ struct RecapHTMLReport {
         let axis = #"<div class="hr axis"><span class="hl"></span>"#
             + stride(from: 0, to: 24, by: 3).map { #"<span class="ha">\#(String(format: "%02d", $0))</span>"# }.joined()
             + "</div>"
-        let all = #"<div class="hr all"><span class="hl">All</span>\#(cells(hours.ofDay))</div>"#
+        let all = #"<div class="hr all"><span class="hl">全部</span>\#(cells(hours.ofDay))</div>"#
         let rows = zip(hours.rows, page.days).map { row, own in
             let label = #"<span class="hl">\#(Self.escape(own.label))</span>"#
             return row.known
                 ? #"<div class="hr">\#(label)\#(cells(row.cells))</div>"#
-                : #"<div class="hr"><span class="hl">\#(Self.escape(own.label))</span><span class="nk">no hours kept for this day</span></div>"#
+                : #"<div class="hr"><span class="hl">\#(Self.escape(own.label))</span><span class="nk">当日未记录小时明细</span></div>"#
         }
         let quiet = range.period == .month ? " month" : ""
-        return #"<div class="peak">Busiest hour: \#(Self.escape(hours.peak))</div>"#
+        return #"<div class="peak">最忙时段：\#(Self.escape(hours.peak))</div>"#
             + "<div class=\"heat\(quiet)\">" + ([axis, all] + rows).joined(separator: "\n") + "</div>"
             + Self.heatLegend
     }
 
     /// The bands, lightest first — each cell is shaded against the range's
     /// busiest hour.
-    private static let heatLegend = #"<div class="legend"><span>Less</span>"#
+    private static let heatLegend = #"<div class="legend"><span>少</span>"#
         + UsageHeatmap.levels.map { $0 == 0 ? "<i></i>" : #"<i class="h\#($0)"></i>"# }.joined()
-        + "<span>More</span></div>"
+        + "<span>多</span></div>"
 
     /// A split of the range — its providers, its models, its projects — a
     /// stacked bar over a row each, largest first.
@@ -222,7 +222,7 @@ struct RecapHTMLReport {
     }
 
     private var footer: String {
-        #"  <footer>Written by <strong>ClaudeBar</strong> from your local usage logs — a read of the \#(range.period.word), never stored.</footer>"#
+        #"  <footer>由 <strong>AI用量</strong> 根据你的本地用量日志生成 — 仅读取该\#(range.period.word)数据，绝不上传。</footer>"#
     }
 
     // MARK: - Helpers

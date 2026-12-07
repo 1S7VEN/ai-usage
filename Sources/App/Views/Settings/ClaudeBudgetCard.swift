@@ -77,11 +77,11 @@ struct ClaudeBudgetCard: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Claude API Budget")
+                Text("Claude API 预算")
                     .font(theme.font(size: 14, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
 
-                Text("Cost threshold warnings")
+                Text("费用阈值预警")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             }
@@ -89,14 +89,14 @@ struct ClaudeBudgetCard: View {
             Spacer()
 
             SettingsSwitch(isOn: $settings.claudeApiBudgetEnabled)
-                .accessibilityLabel("Claude API Budget")
+                .accessibilityLabel("Claude API 预算")
         }
     }
 
     private var budgetForm: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("MONTHLY BUDGET (USD)")
+                Text("月度预算（美元 USD）")
                     .font(theme.font(size: 9, weight: .semibold))
                     .foregroundStyle(theme.textSecondary)
                     .tracking(0.5)
@@ -128,11 +128,11 @@ struct ClaudeBudgetCard: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Get warnings when approaching your budget threshold.")
+                Text("接近设定的预算上限时发出预警。")
                     .font(theme.font(size: 9, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
 
-                Text("Only applies to Claude API accounts, not Claude Max.")
+                Text("仅适用于 Claude API 账号，不适用于 Claude Max 订阅。")
                     .font(theme.font(size: 9, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
             }

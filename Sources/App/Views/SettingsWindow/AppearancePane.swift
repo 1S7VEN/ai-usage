@@ -44,12 +44,12 @@ struct AppearancePane: View {
             if let styleName = ThemeRegistry.shared.theme(for: settings.themeMode)?.textStyleName {
                 SettingsCard {
                     SettingsRow(
-                        title: "Text",
-                        subtitle: "\(styleName) prints every word and number in the theme's own fonts. Classic keeps the look in normal fonts, easier to read."
+                        title: "字体风格",
+                        subtitle: "「\(styleName)」使用主题自带专属字体呈现文字与数字；「经典」保留常规清晰字体，阅读更轻松。"
                     ) {
                         SettingsSegmentedControl(
                             options: ThemeTextStyle.allCases,
-                            label: { $0 == .themed ? styleName : "Classic" },
+                            label: { $0 == .themed ? styleName : "经典" },
                             selection: $settings.themeTextStyle
                         )
                         .frame(width: 160)
@@ -61,8 +61,8 @@ struct AppearancePane: View {
             if ThemeRegistry.shared.theme(for: settings.themeMode)?.runner != nil {
                 SettingsCard {
                     SettingsRow(
-                        title: "Runner",
-                        subtitle: "A small runner walks the floor: it runs when a quota is low and jumps for a coin after each refresh."
+                        title: "奔跑小人",
+                        subtitle: "在底部行走的小人彩蛋：配额偏低时会加速奔跑，每次刷新后还会跳起吃金币。"
                     ) {
                         SettingsSwitch(isOn: $settings.themeRunnerShown)
                     }
@@ -120,12 +120,12 @@ struct AppearancePane: View {
             }
 
             SettingsCard {
-                SettingsFieldLabel(text: "STATUS COLORS")
+                SettingsFieldLabel(text: "状态颜色")
                     .padding(.bottom, 10)
 
                 SettingsRow(
-                    title: "High Contrast",
-                    subtitle: "Use a built-in palette that reads clearly on light and dark menu bars."
+                    title: "高对比度",
+                    subtitle: "使用内置高对比度配色，在浅色与深色菜单栏下均清晰易读。"
                 ) {
                     SettingsSwitch(isOn: $settings.highContrastEnabled)
                 }
@@ -135,7 +135,7 @@ struct AppearancePane: View {
                     StatusColorRow(status: status, settings: settings)
                 }
 
-                Button("Reset to defaults") {
+                Button("恢复默认") {
                     settings.resetStatusColors()
                 }
                 .buttonStyle(.plain)
@@ -162,7 +162,7 @@ private struct StatusColorRow: View {
         SettingsRow(title: title, subtitle: subtitle) {
             HStack(spacing: 8) {
                 if isOverridden {
-                    Text("Custom")
+                    Text("自定义")
                         .font(theme.font(size: 9, weight: .semibold))
                         .foregroundStyle(theme.accentPrimary)
                     Button {
@@ -173,14 +173,14 @@ private struct StatusColorRow: View {
                             .foregroundStyle(theme.textTertiary)
                     }
                     .buttonStyle(.plain)
-                    .help("Use the theme's \(title.lowercased()) color")
-                    .accessibilityLabel("Clear custom \(title.lowercased()) color")
+                    .help("恢复主题默认的\(title)颜色")
+                    .accessibilityLabel("清除自定义\(title)颜色")
                 }
 
                 ColorPicker("", selection: pickerBinding, supportsOpacity: false)
                     .labelsHidden()
                     .frame(width: 32)
-                    .accessibilityLabel("\(title) color")
+                    .accessibilityLabel("\(title)颜色")
             }
         }
     }
@@ -199,19 +199,19 @@ private struct StatusColorRow: View {
 
     private var title: String {
         switch status {
-        case .healthy: "Healthy"
-        case .warning: "Warning"
-        case .critical: "Critical"
-        case .depleted: "Depleted"
+        case .healthy: "正常"
+        case .warning: "偏低"
+        case .critical: "告急"
+        case .depleted: "已耗尽"
         }
     }
 
     private var subtitle: String {
         switch status {
-        case .healthy: "More than 50% remaining"
-        case .warning: "20% to 50% remaining"
-        case .critical: "Under 20% remaining"
-        case .depleted: "Nothing left"
+        case .healthy: "剩余超过 50%"
+        case .warning: "剩余 20% 至 50%"
+        case .critical: "剩余低于 20%"
+        case .depleted: "无剩余配额"
         }
     }
 }

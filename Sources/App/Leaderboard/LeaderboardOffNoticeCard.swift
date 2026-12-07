@@ -18,7 +18,7 @@ struct LeaderboardOffNoticeCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button(action: onUndo) {
-                Text("Undo")
+                Text("撤销")
                     .font(theme.font(size: 11, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
                     .padding(.horizontal, 10).padding(.vertical, 5)
@@ -26,7 +26,7 @@ struct LeaderboardOffNoticeCard: View {
                     .overlay(Capsule().stroke(theme.glassBorder, lineWidth: max(1, theme.cardBorderWidth * 0.6)))
             }
             .buttonStyle(.plain)
-            .help("Turn the Leaderboard back on")
+            .help("重新开启排行榜")
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

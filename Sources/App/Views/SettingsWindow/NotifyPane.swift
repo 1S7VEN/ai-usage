@@ -61,8 +61,8 @@ struct NotifyPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Notify!",
-            subtitle: "Push your quota to an iPhone as a Lock Screen Live Activity, a Lock Screen widget and a Home Screen widget, using the Notify! app."
+            title: "Notify! 推送",
+            subtitle: "通过 Notify! 应用将你的配额推送到 iPhone，支持锁屏实时活动、锁屏小组件与主屏幕小组件。"
         ) {
             linkCard
             publishCard
@@ -76,7 +76,7 @@ struct NotifyPane: View {
 
     private var linkCard: some View {
         SettingsCard {
-            SettingsFieldLabel(text: "DEVICE ID")
+            SettingsFieldLabel(text: "设备 ID (DEVICE ID)")
                 .padding(.bottom, 6)
 
             TextField("", text: $deviceIdField, prompt: prompt("ABC12345"))
@@ -91,7 +91,7 @@ struct NotifyPane: View {
                 }
 
             HStack {
-                SettingsFieldLabel(text: "TOKEN")
+                SettingsFieldLabel(text: "令牌 (TOKEN)")
 
                 Spacer()
 
@@ -99,7 +99,7 @@ struct NotifyPane: View {
                     HStack(spacing: 3) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 9))
-                        Text("Configured")
+                        Text("已配置")
                             .font(theme.font(size: 9, weight: .semibold))
                     }
                     .foregroundStyle(theme.statusHealthy)
@@ -115,9 +115,9 @@ struct NotifyPane: View {
                 // would protect nothing and cost them the ability to check it.
                 Group {
                     if showToken {
-                        TextField("", text: $tokenField, prompt: prompt("your device token"))
+                        TextField("", text: $tokenField, prompt: prompt("输入设备 Token"))
                     } else {
-                        SecureField("", text: $tokenField, prompt: prompt("your device token"))
+                        SecureField("", text: $tokenField, prompt: prompt("输入设备 Token"))
                     }
                 }
                 .textFieldStyle(.plain)
@@ -147,7 +147,7 @@ struct NotifyPane: View {
                 // read that as "in the Keychain", so where it actually went is
                 // said out loud rather than left to be assumed.
                 statusText(
-                    "Stored in ClaudeBar's app credentials rather than the Keychain, which refuses builds that are not signed with a developer identity.",
+                    "令牌暂存于 AI用量 的应用凭据存储而非系统钥匙串中（未经开发者证书签名的构建无法写入钥匙串，但仍受当前用户目录的文件权限保护）。",
                     tone: theme.textTertiary
                 )
                 .padding(.top, 6)
@@ -158,7 +158,7 @@ struct NotifyPane: View {
 
             HStack(spacing: 8) {
                 SettingsActionButton(
-                    title: "Save Link",
+                    title: "保存绑定",
                     iconName: "link"
                 ) {
                     saveLink()
@@ -167,7 +167,7 @@ struct NotifyPane: View {
                 .opacity(pendingLink == nil ? 0.6 : 1)
 
                 SettingsActionButton(
-                    title: isVerifying ? "Checking..." : "Verify Device",
+                    title: isVerifying ? "检查中..." : "验证设备",
                     iconName: "checkmark.shield.fill",
                     isProminent: false,
                     isBusy: isVerifying
@@ -192,7 +192,7 @@ struct NotifyPane: View {
                     .padding(.top, 8)
             }
 
-            Text("The check asks Notify! about the device, and Notify! allows only a few of those a minute. So it runs when you press it, never on its own.")
+            Text("验证操作会向 Notify! 查询设备信息，因 Notify! 每分钟限制请求次数，仅在你点击按钮时触发，不会自动执行。")
                 .font(theme.font(size: 10, weight: .medium))
                 .foregroundStyle(theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -262,7 +262,7 @@ struct NotifyPane: View {
                 }
 
                 statusText(
-                    "Reads as \(pendingLink.deviceId) (\(pendingLink.kind.displayName)). Save it to store the pair.",
+                    "识别为 \(pendingLink.deviceId)（\(pendingLink.kind.displayName)）。点击「保存绑定」写入配置。",
                     tone: theme.textSecondary
                 )
             }
@@ -274,11 +274,11 @@ struct NotifyPane: View {
                     unsupportedReasonLine(reason, isProminent: true)
                 }
 
-                statusText("Linked to \(linkedDeviceId) (\(linkedKind.displayName)).", tone: theme.textSecondary)
+                statusText("已绑定至 \(linkedDeviceId)（\(linkedKind.displayName)）。", tone: theme.textSecondary)
             }
         } else {
             statusText(
-                "Both values are in the Notify! app on your phone.",
+                "上述两项均可在手机上的 Notify! 应用内找到。",
                 tone: theme.textSecondary
             )
         }
@@ -292,12 +292,12 @@ struct NotifyPane: View {
         let deviceId = deviceIdField.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if deviceId.isEmpty {
-            return "Add the device ID as well."
+            return "请同时填写设备 ID。"
         }
         if !NotifyDeviceLink.isValidDeviceId(deviceId) {
-            return "That is not a Notify! device ID. An ID is 8 to 32 letters and digits, with no spaces."
+            return "设备 ID 格式无效：需为 8 至 32 位字母或数字，不含空格。"
         }
-        return "Add the token as well. It sits beside the device ID in the Notify! app."
+        return "请同时填写 Token（在 Notify! 应用中紧邻设备 ID 显示）。"
     }
 
     private func statusText(_ message: String, tone: Color) -> some View {
@@ -335,7 +335,7 @@ struct NotifyPane: View {
             HStack(spacing: 4) {
                 Image(systemName: "trash.fill")
                     .font(.system(size: 9))
-                Text("Remove")
+                Text("移除")
                     .font(theme.font(size: 9, weight: .semibold))
             }
             .foregroundStyle(theme.statusCritical)
@@ -352,8 +352,8 @@ struct NotifyPane: View {
             // and unusable, which is what says WHICH things are unavailable; the
             // banner says why, once, where the eye lands first.
             SettingsRow(
-                title: "Publish to Notify!",
-                subtitle: "Sends your quota percentages to Notify!, a third-party service, which delivers them to your phone."
+                title: "推送至 Notify!",
+                subtitle: "将你的配额百分比发送给第三方服务 Notify!，由其推送至你的手机。"
             ) {
                 SettingsSwitch(isOn: $settings.notifyEnabled)
             }
@@ -362,8 +362,8 @@ struct NotifyPane: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 SettingsRow(
-                    title: "Live Activity",
-                    subtitle: "A tile on the Lock Screen. Needs the Notify! app to have been opened at least once on the phone, because until then Notify! holds nothing it can start a tile with."
+                    title: "实时活动 (Live Activity)",
+                    subtitle: "显示在锁屏与灵动岛上的动态卡片。需至少在手机上打开过一次 Notify! 应用，否则 Notify! 无法创建卡片。"
                 ) {
                     SettingsSwitch(isOn: $settings.notifyLiveActivityEnabled)
                 }
@@ -383,8 +383,8 @@ struct NotifyPane: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 SettingsRow(
-                    title: "Lock Screen widget",
-                    subtitle: "A gauge showing one quota, small enough for the Lock Screen. iOS decides when a widget redraws, roughly every fifteen minutes."
+                    title: "锁屏小组件",
+                    subtitle: "用于锁屏的单个配额仪表盘。重绘频率由 iOS 控制，大约每 15 分钟刷新一次。"
                 ) {
                     SettingsSwitch(isOn: $settings.notifyWidgetEnabled)
                 }
@@ -401,8 +401,8 @@ struct NotifyPane: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 SettingsRow(
-                    title: "Home Screen widget",
-                    subtitle: "The same content as the Live Activity, except that it stays put instead of appearing when something happens and vanishing after. Needs a recent Notify! app: turn it on under Settings then Home Screen Widgets in Notify!, then place it with iOS's own widget picker."
+                    title: "主屏幕小组件",
+                    subtitle: "内容与实时活动相同，但会常驻桌面而不会在空闲后消失。需最新版 Notify!：在 Notify! 设置中开启「Home Screen Widgets」后通过 iOS 小组件选择器添加。"
                 ) {
                     SettingsSwitch(isOn: $settings.notifyScreenWidgetEnabled)
                 }
@@ -422,13 +422,13 @@ struct NotifyPane: View {
             SettingsRowDivider()
 
             VStack(alignment: .leading, spacing: 8) {
-                SettingsFieldLabel(text: "TILE ORDER")
+                SettingsFieldLabel(text: "卡片排列顺序")
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         MenuBarChoiceButton(
                             iconName: "arrow.down.right.circle",
-                            label: "Lowest first",
+                            label: "余量最低优先",
                             isSelected: settings.notifyTileOrder == .worstFirst
                         ) {
                             settings.notifyTileOrder = .worstFirst
@@ -436,7 +436,7 @@ struct NotifyPane: View {
 
                         MenuBarChoiceButton(
                             iconName: "square.grid.2x2",
-                            label: "Fixed positions",
+                            label: "固定顺序",
                             isSelected: settings.notifyTileOrder == .fixed
                         ) {
                             settings.notifyTileOrder = .fixed
@@ -477,13 +477,13 @@ struct NotifyPane: View {
     private var gaugeControls: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                SettingsFieldLabel(text: "GAUGE PROVIDER")
+                SettingsFieldLabel(text: "仪表盘服务商")
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         MenuBarChoiceButton(
                             iconName: "wand.and.stars",
-                            label: "Automatic",
+                            label: "自动选择",
                             isSelected: isGaugeAutomatic
                         ) {
                             settings.notifyGaugeProviderId = ""
@@ -506,15 +506,15 @@ struct NotifyPane: View {
             }
 
             if isGaugeAutomatic {
-                Text("Automatic shows whichever quota needs attention most.")
+                Text("自动模式将始终显示当前最需要关注的配额。")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    SettingsFieldLabel(text: "GAUGE QUOTA")
+                    SettingsFieldLabel(text: "仪表盘配额项")
 
                     if gaugeQuotaOptions.isEmpty {
-                        Text("No quota data")
+                        Text("暂无配额数据")
                             .font(theme.font(size: 11, weight: .medium))
                             .foregroundStyle(theme.textTertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -550,11 +550,11 @@ struct NotifyPane: View {
     private var publishNowRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             SettingsRow(
-                title: "Send an Update Now",
-                subtitle: "Publishes the current quota straight away, so you can watch it land instead of waiting for the next refresh."
+                title: "立即推送一次",
+                subtitle: "立刻发送当前配额状态，无需等待下次后台刷新即可查看推送效果。"
             ) {
                 SettingsActionButton(
-                    title: isPublishing ? "Sending..." : "Send Now",
+                    title: isPublishing ? "推送中..." : "立即发送",
                     iconName: "paperplane.fill",
                     isBusy: isPublishing
                 ) {
@@ -664,9 +664,9 @@ struct NotifyPane: View {
     private var tileOrderExplanation: String {
         switch settings.notifyTileOrder {
         case .worstFirst:
-            return "The lowest quota comes first, and the row moves as the numbers move."
+            return "余量最低的配额排在最前，顺序随实时用量动态调整。"
         case .fixed:
-            return "Each provider's windows sit together and stay where they are. The lowest quota still colours the tile."
+            return "各服务商的配额固定分组排列；卡片配色与进度条仍以余量最低者为准。"
         }
     }
 
@@ -707,7 +707,7 @@ struct NotifyPane: View {
         // actually on file before it congratulates anyone.
         guard hasDeviceToken else {
             verifyOutcome = NotifyActionOutcome(
-                message: "Could not store the token on this Mac. Check Console for a Keychain error from ClaudeBar, and try again.",
+                message: "无法在本机保存 Token。请在「控制台」中查看 AI用量 的钥匙串错误日志后重试。",
                 isFailure: true
             )
             return
@@ -757,7 +757,7 @@ struct NotifyPane: View {
         defer { isVerifying = false }
 
         guard let link = settings.notify.notifyDeviceLink() else {
-            verifyOutcome = NotifyActionOutcome(message: "Save a device link first.", isFailure: true)
+            verifyOutcome = NotifyActionOutcome(message: "请先保存设备绑定信息。", isFailure: true)
             return
         }
 
@@ -791,7 +791,7 @@ struct NotifyPane: View {
             publishOutcome = NotifyActionOutcome(message: failure, isFailure: true)
         } else {
             publishOutcome = NotifyActionOutcome(
-                message: "Sent. It can take a moment to appear, and iOS redraws a widget on its own schedule.",
+                message: "已发送。手机端生效可能需要片刻，锁屏/桌面小组件则按 iOS 调度周期自动重绘。",
                 isFailure: false
             )
         }

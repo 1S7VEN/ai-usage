@@ -10,10 +10,10 @@ extension ClaudeSession {
         let count = backgroundTasks.count
         let oneKind = backgroundTasks.allSatisfy { $0.kind == first.kind }
         let noun = switch oneKind ? first.kind : .other {
-        case .shell: "shell"
-        case .agent: "agent"
-        case .other: "task"
+        case .shell: "个后台终端"
+        case .agent: "个子代理"
+        case .other: "个后台任务"
         }
-        return "\(count) \(noun)\(count == 1 ? "" : "s")"
+        return "\(count) \(noun)"
     }
 }

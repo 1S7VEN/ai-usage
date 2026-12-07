@@ -34,11 +34,11 @@ public enum RefreshInterval: String, Sendable, Equatable, CaseIterable {
     /// Short label for the settings picker.
     public var label: String {
         switch self {
-        case .off: "Off"
-        case .oneMinute: "1 min"
-        case .fiveMinutes: "5 min"
-        case .tenMinutes: "10 min"
-        case .fifteenMinutes: "15 min"
+        case .off: "关闭"
+        case .oneMinute: "1 分钟"
+        case .fiveMinutes: "5 分钟"
+        case .tenMinutes: "10 分钟"
+        case .fifteenMinutes: "15 分钟"
         }
     }
 

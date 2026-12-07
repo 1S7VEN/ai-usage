@@ -67,23 +67,23 @@ struct NotchPanelView: View {
     /// Named for what the panel is about right now: a session when one is
     /// running, otherwise the usage the notch exists to report.
     private var title: String {
-        content.sessions.isEmpty ? "Usage" : "Claude Code"
+        content.sessions.isEmpty ? "AI用量" : "Claude Code"
     }
 
     private var headlineBadge: (text: String, color: Color)? {
         switch content.activity {
-        case .awaitingInput: ("Needs you", .yellow)
-        case .agentsWorking(let session): ("\(session.activeSubagentCount) agents", .blue)
-        case .working: ("Active", .green)
-        case .finished: ("Done", .green)
-        case .quotaThreshold: ("Low quota", .orange)
+        case .awaitingInput: ("待确认", .yellow)
+        case .agentsWorking(let session): ("\(session.activeSubagentCount) 个代理", .blue)
+        case .working: ("运行中", .green)
+        case .finished: ("已完成", .green)
+        case .quotaThreshold: ("额度偏低", .orange)
         case .quotaGlance, nil: nil
         }
     }
 
     private var todaySummary: String? {
         guard let today = content.today else { return nil }
-        return "Today · \(today.formattedWorkingTime) · \(today.formattedCost)"
+        return "今日 · \(today.formattedWorkingTime) · \(today.formattedCost)"
     }
 
     private var blockedPrompt: String? {
@@ -101,7 +101,7 @@ struct NotchPanelView: View {
                         sessionRow(session).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Bring its terminal forward")
+                    .help("将对应终端切到前台")
                 } else {
                     sessionRow(session)
                 }
@@ -151,17 +151,17 @@ struct NotchPanelView: View {
     private func statusText(for session: ClaudeSession) -> String {
         switch session.phase {
         case .awaitingInput:
-            session.pendingPrompt ?? "Waiting for you"
+            session.pendingPrompt ?? "等待确认"
         case .subagentsWorking:
-            "\(session.activeSubagentCount) agents working"
+            "\(session.activeSubagentCount) 个代理运行中"
         case .active:
-            session.completedTaskCount > 0 ? "Active · \(session.completedTaskCount) tasks" : "Active"
+            session.completedTaskCount > 0 ? "运行中 · 已完成 \(session.completedTaskCount) 项" : "运行中"
         case .inBackground:
-            session.backgroundWorkText.map { "\($0) running" } ?? "In background"
+            session.backgroundWorkText.map { "\($0)运行中" } ?? "后台运行中"
         case .stopped:
-            "Turn finished"
+            "本轮已完成"
         case .ended:
-            session.completedTaskCount > 0 ? "Ended · \(session.completedTaskCount) tasks" : "Ended"
+            session.completedTaskCount > 0 ? "已结束 · 已完成 \(session.completedTaskCount) 项" : "已结束"
         }
     }
 
@@ -219,7 +219,7 @@ struct NotchPanelView: View {
             }
             .frame(height: 4)
 
-            Text(quota.compactResetTime.map { "resets \($0)" } ?? " ")
+            Text(quota.compactResetTime.map { "重置 \($0)" } ?? " ")
                 .font(theme.font(size: 9.5))
                 .foregroundStyle(.white.opacity(0.4))
                 .lineLimit(1)
@@ -242,8 +242,8 @@ struct NotchPanelView: View {
 
     private var actions: some View {
         HStack(spacing: 7) {
-            NotchActionButton(title: "Refresh quotas", isProminent: true) { refresh?() }
-            NotchActionButton(title: "Snooze 30m") { snooze?() }
+            NotchActionButton(title: "刷新额度", isProminent: true) { refresh?() }
+            NotchActionButton(title: "暂隐 30 分钟") { snooze?() }
             Spacer()
         }
     }

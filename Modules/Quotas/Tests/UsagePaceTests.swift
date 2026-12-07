@@ -84,11 +84,11 @@ struct UsagePaceTests {
     // MARK: - Display Properties
 
     @Test
-    func `should print the pace as On track, Running hot, Room to spare or Unknown`() {
-        #expect(UsagePace.onPace.displayName == "On track")
-        #expect(UsagePace.ahead.displayName == "Running hot")
-        #expect(UsagePace.behind.displayName == "Room to spare")
-        #expect(UsagePace.unknown.displayName == "Unknown")
+    func `should print the pace in Chinese`() {
+        #expect(UsagePace.onPace.displayName == "节奏正常")
+        #expect(UsagePace.ahead.displayName == "消耗偏快")
+        #expect(UsagePace.behind.displayName == "余量充足")
+        #expect(UsagePace.unknown.displayName == "未知")
     }
 
     @Test
@@ -316,7 +316,7 @@ struct UsagePaceTests {
             windowDuration: QuotaType.session.conventionalWindow.seconds
         )
         let insight = quota.paceInsight!
-        #expect(insight.hasSuffix("below expected usage"))
+        #expect(insight.hasPrefix("低于预期用量"))
     }
 
     @Test
@@ -331,7 +331,7 @@ struct UsagePaceTests {
             windowDuration: QuotaType.session.conventionalWindow.seconds
         )
         let insight = quota.paceInsight!
-        #expect(insight.hasSuffix("above expected usage"))
+        #expect(insight.hasPrefix("高于预期用量"))
     }
 
     @Test
@@ -345,6 +345,6 @@ struct UsagePaceTests {
             resetsAt: resetsAt,
             windowDuration: QuotaType.session.conventionalWindow.seconds
         )
-        #expect(quota.paceInsight == "Right on track")
+        #expect(quota.paceInsight == "节奏刚好")
     }
 }

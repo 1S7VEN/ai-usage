@@ -39,10 +39,10 @@ struct PopoverTextSizeTests {
     // MARK: - Display Label
 
     @Test
-    func `display labels read Default Large Extra Large`() {
-        #expect(PopoverTextSize.medium.displayLabel == "Default")
-        #expect(PopoverTextSize.large.displayLabel == "Large")
-        #expect(PopoverTextSize.extraLarge.displayLabel == "Extra Large")
+    func `display labels read 默认 大号 超大`() {
+        #expect(PopoverTextSize.medium.displayLabel == "默认")
+        #expect(PopoverTextSize.large.displayLabel == "大号")
+        #expect(PopoverTextSize.extraLarge.displayLabel == "超大")
     }
 
     // MARK: - The Picker Is Complete

@@ -13,20 +13,20 @@ struct DataSourceSectionText {
 
     let definition: ProviderDefinition
 
-    var title: String { "\(definition.profile.name) Configuration" }
+    var title: String { "\(definition.profile.name) 配置" }
 
     var subtitle: String {
         definition.accounts == nil
-            ? "Data fetching method"
-            : "Data fetching method for all \(definition.profile.name) accounts"
+            ? "数据获取方式"
+            : "适用于所有 \(definition.profile.name) 账号的数据获取方式"
     }
 
     /// The badge — *Built in · Custom · Extension*.
     var origin: String {
         switch definition.profile.origin {
-        case .builtIn: "Built in"
-        case .custom: "Custom"
-        case .extension: "Extension"
+        case .builtIn: "内置"
+        case .custom: "自定义"
+        case .extension: "扩展"
         }
     }
 
@@ -34,8 +34,8 @@ struct DataSourceSectionText {
     /// own, and where the chosen program is used (#210).
     var cliLocation: (placeholder: String, help: String)? {
         definition.cli.map { cli in
-            ("Found automatically: \(cli)",
-             "The \(cli) program ClaudeBar runs for every account and for Add Account's sign-in. Choose one when yours isn't found, or isn't the one you want. A shell alias can't be used: choose the program it runs.")
+            ("自动检测到：\(cli)",
+             "AI用量 会使用此 \(cli) 程序运行所有账号及「添加账号」登录流程。如果未自动找到或想指定其他路径，可手动选择可执行文件（不支持 shell 别名）。")
         }
     }
 
@@ -64,7 +64,7 @@ struct DataSourceSectionText {
     /// The fallback as one sentence — "If API is unavailable, ClaudeBar tries CLI."
     func fallback(for kind: String) -> String? {
         guard let fallback = definition.dataSource(kind)?.fallback else { return nil }
-        return "If \(label(of: kind)) is unavailable, ClaudeBar tries \(label(of: fallback.to))."
+        return "若 \(label(of: kind)) 不可用，AI用量 将自动尝试 \(label(of: fallback.to))。"
     }
 
     /// Whether the person can switch the fallback off.
@@ -76,13 +76,13 @@ struct DataSourceSectionText {
     func cacheNote(for kind: String) -> String? {
         guard let ttl = definition.dataSource(kind)?.cache?.ttl else { return nil }
         let minutes = Int(ttl / 60)
-        return "Usage data is cached for \(minutes) min, so background refresh is capped at \(minutes) min while \(label(of: kind)) is in use."
+        return "用量数据会缓存 \(minutes) 分钟，因此使用 \(label(of: kind)) 时后台刷新间隔最短限制为 \(minutes) 分钟。"
     }
 
     static func testResult(_ result: Result<Response, DataSourceError>) -> String {
         switch result {
         case .success(let response):
-            response.status.map { "Connected · \($0)" } ?? "Connected"
+            response.status.map { "已连接 · \($0)" } ?? "已连接"
         case .failure(let error):
             "\(RefreshReport.headline(for: error.step)) · \(error.reason.localizedDescription)"
         }

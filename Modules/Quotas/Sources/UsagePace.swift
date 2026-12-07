@@ -46,10 +46,10 @@ public enum UsagePace: Sendable, Equatable {
     /// Human-readable name for this pace
     public var displayName: String {
         switch self {
-        case .onPace: "On track"
-        case .ahead: "Running hot"
-        case .behind: "Room to spare"
-        case .unknown: "Unknown"
+        case .onPace: "节奏正常"
+        case .ahead: "消耗偏快"
+        case .behind: "余量充足"
+        case .unknown: "未知"
         }
     }
 

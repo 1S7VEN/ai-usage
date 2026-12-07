@@ -28,13 +28,13 @@ struct TurnOffMenu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if membership.sharesCountry {
-                TurnOffMenuItem(title: "My country on the globe", detail: "The server forgets it at once.") {
+                TurnOffMenuItem(title: "在地球仪隐藏国家/地区", detail: "服务器将立即清除该记录。") {
                     leaderboard.closeTurnOffMenu()
                     Task { try? await membership.setSharesCountry(false) }
                 }
             }
-            TurnOffMenuItem(title: "Leaderboard: pause & hide",
-                            detail: "Stops uploads, hides this tab. Your name and days stay.") {
+            TurnOffMenuItem(title: "排行榜：暂停并隐藏",
+                            detail: "停止上传并隐藏此标签页，保留你的用户名与历史天数。") {
                 withAnimation(.easeInOut(duration: 0.2)) { leaderboard.turnOff() }
             }
             Line()
@@ -42,8 +42,8 @@ struct TurnOffMenu: View {
                 .frame(height: 1.5)
                 .padding(.vertical, 4)
                 .padding(.horizontal, 6)
-            TurnOffMenuItem(title: "Leave and delete my data…",
-                            detail: "Removes your name and every day from the server.", isDestructive: true) {
+            TurnOffMenuItem(title: "退出并删除我的数据…",
+                            detail: "从服务器删除你的用户名和所有历史记录。", isDestructive: true) {
                 leaderboard.closeTurnOffMenu()
                 onLeave()
             }
@@ -64,7 +64,7 @@ struct TurnOffMenu: View {
                 .themeShadow(theme, scale: 0.8)
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Turn off")
+        .accessibilityLabel("关闭选项")
     }
 }
 

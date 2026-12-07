@@ -38,16 +38,16 @@ struct UsageHistoryChartView: View {
 
     /// Which range the bars cover — the hours only when the login has them.
     enum Period: String, CaseIterable, Identifiable {
-        case days = "30d"
-        case hours = "24h"
+        case days = "30天"
+        case hours = "24小时"
 
         var id: String { rawValue }
     }
 
     /// How the bars split — by model only when the log names models.
     enum Split: String, CaseIterable, Identifiable {
-        case kind = "by kind"
-        case models = "by model"
+        case kind = "按类型"
+        case models = "按模型"
 
         var id: String { rawValue }
     }
@@ -61,7 +61,7 @@ struct UsageHistoryChartView: View {
         var label: String {
             switch self {
             case .unit(let unit): unit.label
-            case .hitRate: "Hit rate"
+            case .hitRate: "缓存命中率"
             }
         }
 
@@ -141,11 +141,11 @@ struct UsageHistoryChartView: View {
             FlowRow(spacing: 4, lineSpacing: 4) {
                 if theme.isOutlined {
                     if ranges.count > 1 {
-                        InkSegmentedPicker(title: "Range", options: ranges, selection: rangeSelection, label: \.rawValue)
+                        InkSegmentedPicker(title: "范围", options: ranges, selection: rangeSelection, label: \.rawValue)
                     }
-                    InkSegmentedPicker(title: "Count", options: counts, selection: countSelection, label: \.label)
+                    InkSegmentedPicker(title: "指标", options: counts, selection: countSelection, label: \.label)
                     if offersSplit {
-                        InkSegmentedPicker(title: "Split", options: splits, selection: splitSelection, label: \.rawValue)
+                        InkSegmentedPicker(title: "分组", options: splits, selection: splitSelection, label: \.rawValue)
                     }
                 } else {
                     if ranges.count > 1 {
@@ -192,7 +192,7 @@ struct UsageHistoryChartView: View {
                 Image(systemName: "chart.bar.fill")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(colors[0])
-                Text(shownRange == .hours ? "HOURLY USAGE — LAST 24 HOURS" : "DAILY USAGE — LAST 30 DAYS")
+                Text(shownRange == .hours ? "近 24 小时用量" : "近 30 天每日用量")
                     .font(theme.font(size: 8, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
                     .tracking(0.3)
@@ -287,11 +287,11 @@ struct UsageHistoryChartView: View {
     private var caption: String {
         if showsHitRate { return hitRateCaption }
         if let hours = shownHours {
-            guard let hour = selectedHour else { return hours.hasUnknownHours ? "known hours" : "24-hour total" }
+            guard let hour = selectedHour else { return hours.hasUnknownHours ? "已知时段" : "24小时总计" }
             let time = hour.start.formatted(.dateTime.hour().minute())
-            return hour.isKnown ? time : "\(time) · hours not kept"
+            return hour.isKnown ? time : "\(time) · 未记录分时"
         }
-        return selectedDay?.formattedDate ?? "30-day total"
+        return selectedDay?.formattedDate ?? "30天总计"
     }
 
     /// The hovered bar's hit rate, else the range's — "—" when it asked nothing.
@@ -310,19 +310,19 @@ struct UsageHistoryChartView: View {
     private var hitRateCaption: String {
         let when: String, spend: Spend?
         if let hours = shownHours {
-            guard let hour = selectedHour else { return hours.hasUnknownHours ? "known hours' rate" : "24-hour rate" }
+            guard let hour = selectedHour else { return hours.hasUnknownHours ? "已知时段命中率" : "24小时命中率" }
             when = hour.start.formatted(.dateTime.hour().minute())
-            guard hour.isKnown else { return "\(when) · hours not kept" }
+            guard hour.isKnown else { return "\(when) · 未记录分时" }
             spend = hour.spend
         } else {
-            guard let day = selectedDay else { return "30-day rate" }
+            guard let day = selectedDay else { return "30天命中率" }
             when = day.formattedDate
             spend = day.spend
         }
-        guard let spend, spend.cacheHitRateIfAsked != nil else { return "\(when) · no input" }
-        return "\(when) · \(UsageFormat.count(spend.cacheReadTokens)) read"
-            + " · \(UsageFormat.count(spend.cacheCreationTokens)) written"
-            + " · \(UsageFormat.count(spend.inputTokens)) fresh"
+        guard let spend, spend.cacheHitRateIfAsked != nil else { return "\(when) · 无输入" }
+        return "\(when) · 读取 \(UsageFormat.count(spend.cacheReadTokens))"
+            + " · 写入 \(UsageFormat.count(spend.cacheCreationTokens))"
+            + " · 新输入 \(UsageFormat.count(spend.inputTokens))"
     }
 
     /// The hit rate's points on show — a day's or an hour's rate, the line
@@ -356,7 +356,7 @@ struct UsageHistoryChartView: View {
     private static func windowLabel(_ window: DateInterval) -> String {
         let hours = window.duration / 3600
         let length = hours == hours.rounded() ? "\(Int(hours))h" : String(format: "%.1fh", hours)
-        return "\(length) window"
+        return "\(length) 窗口"
     }
 
     /// The value in the unit on show — money when cost, tokens otherwise.
@@ -395,12 +395,12 @@ struct UsageHistoryChartView: View {
     /// A part's name on the legend — the page's words.
     private static func label(of kind: Spend.Part.Kind) -> String {
         switch kind {
-        case .cost: "Cost"
-        case .input: "Input"
-        case .output: "Output"
+        case .cost: "费用"
+        case .input: "输入"
+        case .output: "输出"
         case .tokens: "Tokens"
-        case .cacheWrite: "Cache write"
-        case .cacheRead: "Cache read"
+        case .cacheWrite: "缓存写入"
+        case .cacheRead: "缓存读取"
         }
     }
 
@@ -619,18 +619,18 @@ struct UsageHistoryChartView: View {
 extension Days.Unit: @retroactive Identifiable {
     var label: String {
         switch self {
-        case .cost: "Cost"
+        case .cost: "费用"
         case .tokens: "Tokens"
-        case .cache: "Cache"
+        case .cache: "缓存"
         }
     }
 
     /// The word under a card's total — what the number is.
     var caption: String {
         switch self {
-        case .cost: "spent"
+        case .cost: "花费"
         case .tokens: "tokens"
-        case .cache: "cache tokens"
+        case .cache: "缓存 tokens"
         }
     }
 

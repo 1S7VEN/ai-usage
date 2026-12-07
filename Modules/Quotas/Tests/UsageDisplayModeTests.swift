@@ -7,21 +7,21 @@ struct UsageDisplayModeTests {
     // MARK: - Display Label
 
     @Test
-    func `should label the remaining mode Remaining`() {
+    func `should label the remaining mode 剩余`() {
         // Given
         let mode = UsageDisplayMode.remaining
 
         // When & Then
-        #expect(mode.displayLabel == "Remaining")
+        #expect(mode.displayLabel == "剩余")
     }
 
     @Test
-    func `should label the used mode Used`() {
+    func `should label the used mode 已用`() {
         // Given
         let mode = UsageDisplayMode.used
 
         // When & Then
-        #expect(mode.displayLabel == "Used")
+        #expect(mode.displayLabel == "已用")
     }
 
     // MARK: - Raw Value Persistence

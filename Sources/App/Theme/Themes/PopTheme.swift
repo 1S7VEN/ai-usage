@@ -10,10 +10,10 @@ public struct PopTheme: AppThemeProvider {
     // MARK: - Identity
 
     public let id = "pop"
-    public let displayName = "Pop"
+    public let displayName = "波普"
     public let icon = "paintpalette.fill"
     public let colorScheme: ColorScheme? = .light
-    public let subtitle: String? = "Cute"
+    public let subtitle: String? = "卡通描边"
 
     // MARK: - Palette
 
@@ -69,7 +69,7 @@ public struct PopTheme: AppThemeProvider {
     public var textTertiary: Color { Self.muted }
     public var fontDesign: Font.Design { .rounded }
     public var displayFontName: String? { PopFonts.display }
-    public var tagline: String? { "Your quotas, the cute way" }
+    public var tagline: String? { "轻巧直观的配额卡片" }
 
     // MARK: - Status
 

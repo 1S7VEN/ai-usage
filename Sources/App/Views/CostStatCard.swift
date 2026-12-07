@@ -43,9 +43,9 @@ struct CostStatCard: View {
     private var headerTitle: String {
         switch costUsage.kind {
         case .apiCost:
-            "API COST"
+            "API 费用"
         case .extraUsage:
-            "EXTRA USAGE"
+            "额外用量"
         }
     }
 
@@ -121,7 +121,7 @@ struct CostStatCard: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 1) {
-                Text("of your budget")
+                Text("预算上限")
                     .popoverFont(9, weight: .bold)
                     .foregroundStyle(theme.textTertiary)
                 Text(formatBudget(budget, cents: true))
@@ -189,7 +189,7 @@ struct CostStatCard: View {
                 .foregroundStyle(theme.textPrimary)
 
             if let budget = effectiveBudget {
-                Text("of \(formatBudget(budget))")
+                Text("/ \(formatBudget(budget))")
                     .popoverFont(12, weight: .semibold)
                     .foregroundStyle(theme.textSecondary)
             }
@@ -199,7 +199,7 @@ struct CostStatCard: View {
         if let budget = effectiveBudget, budget > 0 {
             budgetProgressBar(budget: budget)
         } else if costUsage.kind == .extraUsage, effectiveBudget == nil {
-            Text("No monthly cap")
+            Text("无月度上限")
                 .popoverFont(8, weight: .semibold)
                 .foregroundStyle(theme.textTertiary)
         }
@@ -225,7 +225,7 @@ struct CostStatCard: View {
                     .help(line.detail ?? line.label)
                 }
                 if costUsage.lines.count > 3 {
-                    Text("and \(costUsage.lines.count - 3) more")
+                    Text("另有 \(costUsage.lines.count - 3) 项")
                         .popoverFont(9, weight: .medium)
                         .foregroundStyle(theme.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,7 +239,7 @@ struct CostStatCard: View {
                 Image(systemName: "clock.fill")
                     .popoverFont(7)
 
-                Text("API Time: \(costUsage.formattedApiDuration)")
+                Text("API 用时：\(costUsage.formattedApiDuration)")
                     .popoverFont(9, weight: .semibold)
             }
             .foregroundStyle(theme.textTertiary)
@@ -272,7 +272,7 @@ struct CostStatCard: View {
             // Budget label
             if let remaining = effectiveBudgetRemaining {
                 HStack {
-                    Text("\(Int(budgetPercentUsed))% used · \(formatBudget(remaining)) left")
+                    Text("已用 \(Int(budgetPercentUsed))% · 剩余 \(formatBudget(remaining))")
                         .popoverFont(8, weight: .semibold)
                         .foregroundStyle(theme.textTertiary)
 

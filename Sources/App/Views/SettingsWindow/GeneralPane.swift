@@ -40,8 +40,8 @@ struct GeneralPane: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "All Page Style",
-                    subtitle: "How each provider reads on the All page. Rings answer \"which one runs out first\"; bars show every quota, lined up."
+                    title: "概览页样式",
+                    subtitle: "概览页中各服务商的展示方式：圆环直观呈现「谁会最先耗尽」，进度条则并排对齐展示所有配额。"
                 ) {
                     SettingsSegmentedControl(
                         options: AllPageStyle.allCases,
@@ -53,8 +53,8 @@ struct GeneralPane: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Notch Live Activity",
-                    subtitle: "Show session and quota state in the notch. Appears only while there is something to report."
+                    title: "刘海实时活动",
+                    subtitle: "在屏幕刘海区域显示会话与配额状态，仅在有动态可报告时出现。"
                 ) {
                     SettingsSwitch(isOn: $settings.notchEnabled)
                 }
@@ -63,12 +63,12 @@ struct GeneralPane: View {
                     SettingsRowDivider()
 
                     SettingsRow(
-                        title: "When Nothing's Happening",
-                        subtitle: "Keep the quota in the notch, or hide it until a session works, waits for you or a quota runs low."
+                        title: "空闲时显示方式",
+                        subtitle: "始终在刘海区域保留配额，或仅在会话运行、等待操作或配额偏低时显示。"
                     ) {
                         SettingsSegmentedControl(
                             options: NotchWhenIdle.allCases,
-                            label: { $0 == .hide ? "Hide" : "Show the Quota" },
+                            label: { $0 == .hide ? "自动隐藏" : "显示配额" },
                             selection: $settings.notchWhenIdle
                         )
                     }
@@ -77,8 +77,8 @@ struct GeneralPane: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Touch Bar",
-                    subtitle: "Show persistent quota and status on the MacBook Touch Bar."
+                    title: "触控栏 (Touch Bar)",
+                    subtitle: "在 MacBook Touch Bar 上常驻显示配额与状态。"
                 ) {
                     SettingsSwitch(isOn: $settings.touchBarEnabled)
                 }
@@ -86,8 +86,8 @@ struct GeneralPane: View {
 
             SettingsCard {
                 SettingsRow(
-                    title: "Usage in the popover",
-                    subtitle: "Choose which sections show under the quotas."
+                    title: "弹窗用量模块",
+                    subtitle: "选择在配额下方展示哪些统计模块。"
                 ) {
                     EmptyView()
                 }
@@ -106,8 +106,8 @@ struct GeneralPane: View {
 
             SettingsCard {
                 SettingsRow(
-                    title: "Warn when a quota will run out before it resets",
-                    subtitle: "Colours and alerts follow the forecast: a quota turns low when, at its pace, it runs out before it refills."
+                    title: "预计在重置前耗尽时预警",
+                    subtitle: "颜色与提醒跟随消耗速率预测：按当前节奏将在重置前用尽时，配额状态转为偏低。"
                 ) {
                     SettingsSwitch(isOn: $settings.burnRateWarningEnabled)
                 }
@@ -122,23 +122,23 @@ struct GeneralPane: View {
 private extension UsageSection {
     var title: String {
         switch self {
-        case .today: "Today"
-        case .lastThirtyDays: "Last 30 days"
-        case .lastYear: "Last year"
-        case .modelMix: "Model mix"
-        case .projectMix: "Projects"
-        case .weeklyRecap: "Recap"
+        case .today: "今日用量"
+        case .lastThirtyDays: "近 30 天"
+        case .lastYear: "过去一年"
+        case .modelMix: "模型分布"
+        case .projectMix: "项目分布"
+        case .weeklyRecap: "周期回顾"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .today: "Cost, tokens and working time"
-        case .lastThirtyDays: "The daily chart"
-        case .lastYear: "The year as a heatmap"
-        case .modelMix: "Which models you lean on"
-        case .projectMix: "Where your usage went, by folder"
-        case .weeklyRecap: "The week's and month's story, on the All page"
+        case .today: "费用、Token 与工作时长"
+        case .lastThirtyDays: "每日用量趋势图"
+        case .lastYear: "年度用量热力图"
+        case .modelMix: "最常使用的模型占比"
+        case .projectMix: "按项目目录统计用量去向"
+        case .weeklyRecap: "在概览页展示本周与本月的用量总结"
         }
     }
 }

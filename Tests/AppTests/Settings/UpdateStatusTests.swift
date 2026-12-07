@@ -9,28 +9,28 @@ struct UpdateStatusTests {
     private let upToDate = UpdateStatus(currentVersion: "0.5.3", availableVersion: nil)
 
     @Test func `should name the new version on the Updates page when one is ready`() {
-        #expect(ready.summary == "You're on version 0.5.3. Version 0.5.4 is ready to install.")
+        #expect(ready.summary == "当前版本：0.5.3。版本 0.5.4 已就绪，可安装更新。")
     }
 
     @Test func `should say only the version you're on when no update is found`() {
-        #expect(upToDate.summary == "You're on version 0.5.3.")
+        #expect(upToDate.summary == "当前版本：0.5.3。")
     }
 
     @Test func `should name the new version in the sidebar when one is ready`() {
-        #expect(ready.footer == "v0.5.3 · 0.5.4 available")
+        #expect(ready.footer == "v0.5.3 · 有新版本 0.5.4")
     }
 
     @Test func `should say up to date in the sidebar when no update is found`() {
-        #expect(upToDate.footer == "v0.5.3 · up to date")
+        #expect(upToDate.footer == "v0.5.3 · 已是最新")
     }
 
     @Test func `should offer to install the update when one is ready`() {
-        #expect(ready.actionTitle == "Version 0.5.4 is available")
-        #expect(ready.buttonTitle == "Install Update")
+        #expect(ready.actionTitle == "新版本 0.5.4 可用")
+        #expect(ready.buttonTitle == "安装更新")
     }
 
     @Test func `should offer to check for updates when no update is found`() {
-        #expect(upToDate.actionTitle == "Check for Updates")
-        #expect(upToDate.buttonTitle == "Check Now")
+        #expect(upToDate.actionTitle == "检查更新")
+        #expect(upToDate.buttonTitle == "立即检查")
     }
 }

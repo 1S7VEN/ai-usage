@@ -37,30 +37,30 @@ struct MenuBarPane: View {
                 SettingsRowDivider()
                 SettingsRow(title: "显示服务商图标", subtitle: "即使只显示一个服务商，也在数字前显示对应图标。") {
                     SettingsSwitch(isOn: $settings.menuBarProviderLogoEnabled)
-                        .accessibilityLabel("Show Provider Logo")
+                        .accessibilityLabel("显示服务商图标")
                 }
                 SettingsRowDivider()
                 SettingsRow(title: "多账号时显示账号名", subtitle: "同一服务商启用多个账号时，在图标旁区分显示账号名称。") {
                     SettingsSwitch(isOn: $settings.menuBarAccountLabelsEnabled)
-                        .accessibilityLabel("Show Names for Multiple Accounts")
+                        .accessibilityLabel("多账号时显示账号名")
                 }
                 SettingsRowDivider()
                 SettingsRow(title: "隐藏账号邮箱", subtitle: "在菜单栏与弹窗中将邮箱脱敏显示为 s•••@g•••.com。") {
                     SettingsSwitch(isOn: $settings.hideAccountEmail)
-                        .accessibilityLabel("Hide Account Emails")
+                        .accessibilityLabel("隐藏账号邮箱")
                 }
             }
 
             if settings.menuBarPercentageEnabled || settings.menuBarDurationEnabled {
                 SettingsCard {
                     HStack {
-                        SettingsFieldLabel(text: "PROVIDERS")
+                        SettingsFieldLabel(text: "服务商")
                         Spacer()
-                        Text("\(settings.menuBarProviderIds.count) / 3 selected")
+                        Text("已选 \(settings.menuBarProviderIds.count) / 3 个")
                             .font(theme.font(size: 11))
                             .foregroundStyle(theme.textSecondary)
                     }
-                    Text("Select up to three, then customize each provider below.")
+                    Text("最多选择三个服务商，并在下方逐一自定义展示方式。")
                         .font(theme.font(size: 11))
                         .foregroundStyle(theme.textSecondary)
                         .padding(.top, 5)
@@ -79,7 +79,7 @@ struct MenuBarPane: View {
                                 }
                             }
                             .disabled(selected ? settings.menuBarProviderIds.count == 1 : settings.menuBarProviderIds.count >= 3)
-                            .accessibilityValue(selected ? "Selected" : "Not selected")
+                            .accessibilityValue(selected ? "已选择" : "未选择")
                         }
                     }
                 }
@@ -136,25 +136,25 @@ private struct MenuBarProviderCard: View {
                             .foregroundStyle(theme.textTertiary)
                     }
                     .buttonStyle(.plain)
-                    .help("Remove \(name) from the menu bar")
-                    .accessibilityLabel("Remove \(name)")
+                    .help("从菜单栏移除 \(name)")
+                    .accessibilityLabel("移除 \(name)")
                 }
             }
             if provider.isPaused || quotas.isEmpty {
-                Text(provider.isPaused ? "Enable this provider in Providers to show its usage." : "Waiting for quota data… Your choices are saved.")
+                Text(provider.isPaused ? "请在「服务商」设置中启用该服务商以显示其用量。" : "正在等待配额数据… 你的选择已保存。")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
             }
             if !quotas.isEmpty && !config.primaryQuotaKey.isEmpty && !quotas.contains(where: { $0.quotaType.quotaKey == config.primaryQuotaKey }) {
-                Text("The saved quota is unavailable. Choose another quota below.")
+                Text("已保存的配额当前不可用，请在下方改选其他配额。")
                     .font(theme.font(size: 11))
                     .foregroundStyle(theme.textSecondary)
                     .padding(.top, 10)
             }
             SettingsRowDivider()
             VStack(alignment: .leading, spacing: 8) {
-                SettingsFieldLabel(text: "QUOTA")
+                SettingsFieldLabel(text: "主配额")
                 MenuBarChoices {
                     ForEach(quotas, id: \.quotaType.quotaKey) { quota in
                         MenuBarQuotaChoiceButton(
@@ -169,9 +169,9 @@ private struct MenuBarProviderCard: View {
             if quotas.count > 1 || !config.secondaryQuotaKey.isEmpty {
                 SettingsRowDivider()
                 VStack(alignment: .leading, spacing: 8) {
-                    SettingsFieldLabel(text: "SECONDARY QUOTA")
+                    SettingsFieldLabel(text: "次要配额")
                     MenuBarChoices {
-                        MenuBarChoiceButton(iconName: "minus.circle", label: "None", isSelected: config.secondaryQuotaKey.isEmpty) {
+                        MenuBarChoiceButton(iconName: "minus.circle", label: "无", isSelected: config.secondaryQuotaKey.isEmpty) {
                             binding(\.secondaryQuotaKey).wrappedValue = ""
                         }
                         ForEach(secondaryQuotas, id: \.quotaType.quotaKey) { quota in
@@ -187,12 +187,12 @@ private struct MenuBarProviderCard: View {
             }
             if !config.secondaryQuotaKey.isEmpty {
                 SettingsRowDivider()
-                SettingsRow(title: "Stack in Menu Bar", subtitle: "Draw the two windows as two smaller lines, halving the width.") {
+                SettingsRow(title: "菜单栏双行堆叠", subtitle: "将两个窗口期分为上下两行紧凑显示，宽度减半。") {
                     SettingsSwitch(isOn: binding(\.stacked))
                 }
                 if config.stacked {
                     VStack(alignment: .leading, spacing: 8) {
-                        SettingsFieldLabel(text: "STACKED TEXT SIZE")
+                        SettingsFieldLabel(text: "双行字号")
                         HStack(spacing: 8) {
                             ForEach(MenuBarStackedSize.allCases, id: \.rawValue) { size in
                                 MenuBarChoiceButton(iconName: size.choiceIconName, label: size.displayLabel,

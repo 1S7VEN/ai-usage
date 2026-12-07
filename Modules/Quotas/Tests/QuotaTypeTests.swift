@@ -8,13 +8,13 @@ struct QuotaTypeTests {
     // MARK: - Display Name Tests
 
     @Test
-    func `should name the session quota Session`() {
-        #expect(QuotaType.session.displayName == "Session")
+    func `should name the session quota 会话`() {
+        #expect(QuotaType.session.displayName == "会话")
     }
 
     @Test
-    func `should name the weekly quota Weekly`() {
-        #expect(QuotaType.weekly.displayName == "Weekly")
+    func `should name the weekly quota 每周`() {
+        #expect(QuotaType.weekly.displayName == "每周")
     }
 
     @Test

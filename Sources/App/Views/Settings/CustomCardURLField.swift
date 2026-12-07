@@ -20,7 +20,7 @@ struct CustomCardURLField: View {
                     .font(.system(size: 9))
                     .foregroundStyle(theme.textTertiary)
 
-                Text("CUSTOM CARD")
+                Text("自定义卡片链接")
                     .font(theme.font(size: 8, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
                     .tracking(0.5)

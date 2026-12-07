@@ -36,8 +36,8 @@ struct ProfileLinkIcon: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help("\(link.platform.prefix)\(link.handle) · linked by @\(username) · not verified")
-        .accessibilityLabel("@\(username) on \(link.platform.name), not verified")
+        .help("\(link.platform.prefix)\(link.handle) · 由 @\(username) 填写 · 未验证")
+        .accessibilityLabel("@\(username) 在 \(link.platform.name)，未验证")
     }
 }
 
@@ -57,7 +57,7 @@ struct ProfileLinkField: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 if offersNone {
-                    chip(nil, title: "None", image: nil)
+                    chip(nil, title: "无", image: nil)
                 }
                 ForEach(ProfileLink.Platform.allCases, id: \.self) { option in
                     chip(option, title: option.name, image: option.markImage)
@@ -68,7 +68,7 @@ struct ProfileLinkField: View {
                     Text(platform.prefix)
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundStyle(theme.textTertiary)
-                    TextField("", text: $handle, prompt: Text("handle").foregroundStyle(theme.textTertiary))
+                    TextField("", text: $handle, prompt: Text("用户名").foregroundStyle(theme.textTertiary))
                         .textFieldStyle(.plain)
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundStyle(theme.textPrimary)
@@ -89,9 +89,9 @@ struct ProfileLinkField: View {
 
     private var hint: String {
         guard let platform else { return "" }
-        if handle.trimmingCharacters(in: .whitespaces).isEmpty { return "\(platform.rule). Your handle only, not a link." }
-        guard let link else { return "That isn't a \(platform.name) handle: \(platform.rule)." }
-        return "Links to \(link.platform.prefix)\(link.handle). Anyone can type any handle, so it's shown as not verified."
+        if handle.trimmingCharacters(in: .whitespaces).isEmpty { return "\(platform.rule)。仅填用户名，无需完整链接。" }
+        guard let link else { return "不符合 \(platform.name) 用户名格式：\(platform.rule)。" }
+        return "将链接到 \(link.platform.prefix)\(link.handle)。任何人都可以填写任意用户名，因此页面上会标注为未验证。"
     }
 
     private var hintColor: Color {

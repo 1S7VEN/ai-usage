@@ -7,19 +7,19 @@ import Testing
 @Suite
 struct QuotaPreviewTests {
     @Test func `should preview a share as percent left`() {
-        #expect(QuotaPreview.text(UsageQuota(percentRemaining: 62, quotaType: .session, providerId: "x")) == "62% left")
+        #expect(QuotaPreview.text(UsageQuota(percentRemaining: 62, quotaType: .session, providerId: "x")) == "剩余 62%")
     }
 
     @Test func `should preview money against a limit as what is left of the limit`() {
         let quota = UsageQuota(left: .money(Money(Decimal(string: "12.4")!, currency: "USD"), of: Money(50, currency: "USD")),
                                quotaType: .timeLimit("Credits"), providerId: "x")
-        #expect(QuotaPreview.text(quota) == "$12.40 of $50.00")
+        #expect(QuotaPreview.text(quota) == "剩余 $12.40 / $50.00")
     }
 
     @Test func `should preview a balance as what remains, with no percentage`() {
         let quota = UsageQuota(left: .money(Money(Decimal(string: "7.5")!, currency: "USD"), of: nil),
                                quotaType: .timeLimit("Balance"), providerId: "x")
-        #expect(QuotaPreview.text(quota) == "$7.50 remaining")
+        #expect(QuotaPreview.text(quota) == "剩余 $7.50")
     }
 }
 

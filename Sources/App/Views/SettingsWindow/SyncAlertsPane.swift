@@ -14,13 +14,13 @@ struct SyncAlertsPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Sync & Alerts",
-            subtitle: "Background refresh cadence, the quota alerts you choose, and where else they are sent."
+            title: "同步与提醒",
+            subtitle: "后台刷新频率、自定义配额阈值提醒，以及外部推送渠道。"
         ) {
             SettingsCard {
                 SettingsRow(
-                    title: "Background Sync",
-                    subtitle: "Keep the menu-bar number fresh in the background. \"Off\" updates only when you open the menu. Never refreshes faster than once a minute."
+                    title: "后台同步",
+                    subtitle: "在后台保持菜单栏数字最新；设为「关闭」时仅在打开弹窗时更新。最高频率不超过每分钟一次。"
                 ) {
                     Text(settings.refreshInterval.label)
                         .font(theme.font(size: 11, weight: .semibold))
@@ -30,7 +30,7 @@ struct SyncAlertsPane: View {
                 SettingsRowDivider()
 
                 VStack(alignment: .leading, spacing: 8) {
-                    SettingsFieldLabel(text: "REFRESH INTERVAL")
+                    SettingsFieldLabel(text: "刷新间隔")
 
                     SettingsSegmentedControl(
                         options: RefreshInterval.allCases,
@@ -42,8 +42,8 @@ struct SyncAlertsPane: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Refresh faster while a quota moves",
-                    subtitle: "While a quota is being used, wait half as long each time, down to a minute; back to the interval above once it stops."
+                    title: "配额变动时加快刷新",
+                    subtitle: "检测到配额正在消耗时等待时间减半（最快 1 分钟），停止变化后恢复为上方设定间隔。"
                 ) {
                     SettingsSwitch(isOn: $settings.adaptiveRefreshEnabled)
                         .disabled(!settings.refreshInterval.isEnabled)
@@ -68,8 +68,8 @@ private struct QuotaAlertsCard: View {
     var body: some View {
         SettingsCard {
             SettingsRow(
-                title: "Quota Alerts",
-                subtitle: "Tell me when a login's quota falls below a percentage I pick — once, and again only after it climbs back."
+                title: "配额提醒",
+                subtitle: "当账号配额低于指定百分比时提醒我——触发一次后，仅在配额恢复并再次跌破时才会重发。"
             ) {
                 Text("\(alerts.percents.count) / \(QuotaAlerts.most)")
                     .font(theme.font(size: 11, weight: .semibold))
@@ -79,14 +79,14 @@ private struct QuotaAlertsCard: View {
             SettingsRowDivider()
 
             VStack(alignment: .leading, spacing: 10) {
-                SettingsFieldLabel(text: "ALERT ME BELOW")
+                SettingsFieldLabel(text: "低于以下比例时提醒")
 
                 HStack(spacing: 6) {
                     ForEach(alerts.percents, id: \.self) { percent in
                         chip("\(percent)%") { alerts.remove(percent); refusal = nil }
                     }
                     ForEach(QuotaAlerts.alreadyAlerted.sorted(by: >), id: \.self) { percent in
-                        chip(percent == 0 ? "Empty · built in" : "\(percent)% · built in", remove: nil)
+                        chip(percent == 0 ? "耗尽 · 内置" : "\(percent)% · 内置", remove: nil)
                     }
                 }
 
@@ -94,11 +94,11 @@ private struct QuotaAlertsCard: View {
                     SettingsTextField(placeholder: "35", text: $entry)
                         .frame(width: 72)
                         .onSubmit(add)
-                    SettingsActionButton(title: "Add", iconName: "plus", style: .secondary, action: add)
+                    SettingsActionButton(title: "添加", iconName: "plus", style: .secondary, action: add)
                         .disabled(alerts.percents.count >= QuotaAlerts.most)
                 }
 
-                Text(refusal ?? "ClaudeBar already alerts at 20% and when a quota is empty.")
+                Text(refusal ?? "AI用量 已内置在剩余 20% 与配额耗尽时发出提醒。")
                     .font(theme.font(size: 11, weight: .medium))
                     .foregroundStyle(refusal == nil ? theme.textTertiary : theme.statusWarning)
             }
@@ -125,7 +125,7 @@ private struct QuotaAlertsCard: View {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(theme.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .help("Remove \(title)")
+                .help("移除 \(title)")
             }
         }
         .padding(.horizontal, 10)

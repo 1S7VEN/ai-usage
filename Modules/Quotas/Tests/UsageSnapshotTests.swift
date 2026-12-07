@@ -319,7 +319,7 @@ struct UsageSnapshotTests {
         )
 
         // Then
-        #expect(snapshot.ageDescription == "Just now")
+        #expect(snapshot.ageDescription == "刚刚")
     }
 
     @Test
@@ -332,7 +332,7 @@ struct UsageSnapshotTests {
         )
 
         // Then
-        #expect(snapshot.ageDescription == "2m ago")
+        #expect(snapshot.ageDescription == "2分钟前")
     }
 
     @Test
@@ -345,7 +345,7 @@ struct UsageSnapshotTests {
         )
 
         // Then
-        #expect(snapshot.ageDescription == "2h ago")
+        #expect(snapshot.ageDescription == "2小时前")
     }
 
     // MARK: - Session and Weekly Quota Accessors

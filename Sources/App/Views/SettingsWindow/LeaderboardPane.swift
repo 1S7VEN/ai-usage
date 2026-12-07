@@ -26,8 +26,8 @@ struct LeaderboardPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "Leaderboard",
-            subtitle: "Share daily token totals from the providers you choose and see where you rank. Only token counts leave this Mac, signed by a key that never does."
+            title: "排行榜",
+            subtitle: "分享自选服务商的每日 Token 总量并查看排名。只有 Token 数量会离开本机，且由永不外传的密钥签名。"
         ) {
             onCard
             // Off: only the switch, until it's turned back on.
@@ -63,7 +63,7 @@ struct LeaderboardPane: View {
     /// pause: no tab, no uploads, the membership kept.
     private var onCard: some View {
         SettingsCard {
-            SettingsRow(title: "Leaderboard in ClaudeBar", subtitle: onSubtitle) {
+            SettingsRow(title: "在 AI用量 中启用排行榜", subtitle: onSubtitle) {
                 SettingsSwitch(isOn: Binding(
                     get: { membership.isOn },
                     set: { on in on ? leaderboard.turnOn() : leaderboard.turnOff(noting: false) }
@@ -74,35 +74,35 @@ struct LeaderboardPane: View {
 
     private var onSubtitle: String {
         switch (membership.isOn, membership.isJoined) {
-        case (true, true): "Shows the Leaderboard tab and uploads your totals every hour."
-        case (true, false): "Shows the Leaderboard tab in the menu, where you can join."
-        case (false, true): "Paused. Nothing is uploaded; your name and uploaded days stay, and your row stays on the web board with its last totals. Turn on to catch up. To be off the board, turn on and Leave."
-        case (false, false): "Off. No Leaderboard tab in the menu. Turn on to join."
+        case (true, true): "显示排行榜标签页，并每小时自动上传你的每日用量汇总。"
+        case (true, false): "在弹窗菜单中显示排行榜标签页，你可在其中加入排行。"
+        case (false, true): "已暂停。不会上传任何数据；你的用户名和已上传天数仍会保留，网页榜单上保留最近一次汇总。重新开启即可补传；若要从榜单彻底移除，请先开启后再「退出」。"
+        case (false, false): "已关闭。菜单中不显示排行榜标签页，开启后即可加入。"
         }
     }
 
     private var accountCard: some View {
         SettingsCard {
-            SettingsRow(title: "Username", subtitle: membership.username?.description) {
+            SettingsRow(title: "用户名", subtitle: membership.username?.description) {
                 HStack(spacing: 6) {
-                    SettingsTextField(placeholder: "new-name", text: $newName)
+                    SettingsTextField(placeholder: "新用户名", text: $newName)
                         .frame(width: 140)
-                    SettingsActionButton(title: "Rename", iconName: "pencil", style: .secondary) {
+                    SettingsActionButton(title: "改名", iconName: "pencil", style: .secondary) {
                         run { try await membership.rename(to: Username(newName)!); newName = "" }
                     }
                     .disabled(Username(newName) == nil || isWorking)
                 }
             }
             SettingsRowDivider()
-            SettingsRow(title: "Show me on the web board",
-                        subtitle: "Off keeps you ranked only in your own ClaudeBar.") {
+            SettingsRow(title: "在网页榜单上公开显示",
+                        subtitle: "关闭后仅在你自己的 AI用量 客户端内参与排行展示。") {
                 SettingsSwitch(isOn: Binding(
                     get: { membership.isVisible },
                     set: { visible in run { try await membership.setVisible(visible) } }
                 ))
             }
             SettingsRowDivider()
-            SettingsRow(title: "Show my country on the globe", subtitle: globeSubtitle) {
+            SettingsRow(title: "在地球仪上显示所在国家/地区", subtitle: globeSubtitle) {
                 SettingsSwitch(isOn: Binding(
                     get: { membership.sharesCountry },
                     set: { shares in run { try await membership.setSharesCountry(shares) } }
@@ -119,11 +119,11 @@ struct LeaderboardPane: View {
     /// Off: what turning it on keeps. On: what is kept now, and how to remove it.
     private var globeSubtitle: String {
         guard membership.sharesCountry else {
-            return "Your country, from where your requests come from, shown on the web board's globe. Never your city or IP; a country's tokens show once three members there share it."
+            return "根据请求来源识别所在国家或地区并展示在网页榜单地球仪上，绝不记录城市或 IP；同一国家至少有三位成员共享时才会统计显示。"
         }
-        let kept = storedCountry.map { "On the globe as \(leaderboardCountryLabel($0))." }
-            ?? "On, but your country couldn't be told from where you connect. Turn this off and on again from another network."
-        return kept + " Turn this off to remove it from the globe at once."
+        let kept = storedCountry.map { "当前地球仪显示为：\(leaderboardCountryLabel($0))。" }
+            ?? "已开启，但当前网络未能识别所在国家/地区。可尝试切换网络后重新开关此选项。"
+        return kept + " 关闭后将立即从地球仪中移除。"
     }
 
     /// *PROFILE LINK* — one handle on X, Instagram or GitHub, shown as an icon
@@ -131,21 +131,21 @@ struct LeaderboardPane: View {
     private var profileLinkCard: some View {
         let typed = linkPlatform.flatMap { ProfileLink.typed(linkHandle, on: $0) }
         return SettingsCard {
-            SettingsRow(title: "Profile link",
-                        subtitle: membership.link.map { "Shown after your name on the board: \($0.platform.prefix)\($0.handle). Not verified; anyone can type any handle." }
-                            ?? "Add where people on the board can find you. Shown as an icon after your name; not verified; removable any time.") {
+            SettingsRow(title: "个人主页链接",
+                        subtitle: membership.link.map { "在榜单用户名后显示：\($0.platform.prefix)\($0.handle)。该链接未经身份验证，可随时修改或移除。" }
+                            ?? "添加能让榜上其他用户找到你的主页图标，显示在用户名后，未经验证，可随时移除。") {
                 EmptyView()
             }
             ProfileLinkField(platform: $linkPlatform, handle: $linkHandle)
                 .padding(.top, 8)
             HStack(spacing: 8) {
-                SettingsActionButton(title: "Save link", iconName: "link", style: .prominent) {
-                    if let typed { run { try await membership.setLink(typed); message = "Link saved." } }
+                SettingsActionButton(title: "保存链接", iconName: "link", style: .prominent) {
+                    if let typed { run { try await membership.setLink(typed); message = "链接已保存。" } }
                 }
                 .disabled(typed == nil || typed == membership.link || isWorking)
                 if membership.link != nil {
-                    SettingsActionButton(title: "Remove", iconName: "xmark", style: .secondary) {
-                        run { try await membership.setLink(nil); linkHandle = ""; message = "Link removed." }
+                    SettingsActionButton(title: "移除", iconName: "xmark", style: .secondary) {
+                        run { try await membership.setLink(nil); linkHandle = ""; message = "链接已移除。" }
                     }
                     .disabled(isWorking)
                 }
@@ -160,10 +160,10 @@ struct LeaderboardPane: View {
 
     private var sharingCard: some View {
         SettingsCard {
-            SettingsFieldLabel(text: "SHARED PROVIDERS").padding(.bottom, 6)
+            SettingsFieldLabel(text: "参与共享的服务商").padding(.bottom, 6)
             ForEach(Array(membership.shareableProviders.sorted().enumerated()), id: \.element) { index, id in
                 if index > 0 { SettingsRowDivider() }
-                SettingsRow(title: leaderboardProviderName(id, in: monitor), subtitle: "Daily token totals from its logs") {
+                SettingsRow(title: leaderboardProviderName(id, in: monitor), subtitle: "从本地日志汇总每日 Token 总量") {
                     SettingsSwitch(isOn: Binding(
                         get: { membership.sharing.contains(id) },
                         set: { on in
@@ -173,7 +173,7 @@ struct LeaderboardPane: View {
                     ))
                 }
             }
-            Text("Turning a provider off stops new uploads for it; days already uploaded stay until you leave.")
+            Text("关闭某服务商将停止后续数据上传；此前已上传的天数会保留，直到你退出排行榜为止。")
                 .font(theme.font(size: 11))
                 .foregroundStyle(theme.textTertiary)
                 .padding(.top, 8)
@@ -182,26 +182,26 @@ struct LeaderboardPane: View {
 
     private var dataCard: some View {
         SettingsCard {
-            SettingsRow(title: "Export my data", subtitle: "Everything the server holds about you, as JSON.") {
-                SettingsActionButton(title: "Export…", iconName: "square.and.arrow.down", style: .secondary) {
+            SettingsRow(title: "导出我的数据", subtitle: "将服务器保存的关于你的全部记录导出为 JSON。") {
+                SettingsActionButton(title: "导出…", iconName: "square.and.arrow.down", style: .secondary) {
                     run { try await export() }
                 }
                 .disabled(isWorking)
             }
             SettingsRowDivider()
-            SettingsRow(title: "Leave and delete my data",
-                        subtitle: "Removes your username, every device and every uploaded day from the server, then this Mac's key.") {
-                SettingsActionButton(title: "Leave…", iconName: "rectangle.portrait.and.arrow.right", style: .destructive) {
+            SettingsRow(title: "退出并删除我的数据",
+                        subtitle: "从服务器删除你的用户名、全部设备及已上传天数，随后清除本机密钥。") {
+                SettingsActionButton(title: "退出…", iconName: "rectangle.portrait.and.arrow.right", style: .destructive) {
                     confirmLeave = true
                 }
                 .disabled(isWorking)
             }
-            .confirmationDialog("Leave the leaderboard?", isPresented: $confirmLeave) {
-                Button("Leave and delete my data", role: .destructive) {
-                    run { try await membership.leave(); message = "You left the leaderboard. Your data was deleted." }
+            .confirmationDialog("确定要退出排行榜吗？", isPresented: $confirmLeave) {
+                Button("退出并删除我的数据", role: .destructive) {
+                    run { try await membership.leave(); message = "你已退出排行榜，云端数据已删除。" }
                 }
             } message: {
-                Text("Your username, every device and every uploaded day are deleted from the server. Your other devices drop out at their next upload. This can't be undone.")
+                Text("你的用户名、全部绑定设备及已上传的每日记录都将从服务器永久删除；其他设备会在下次同步时自动断开。此操作无法撤销。")
             }
         }
     }
@@ -211,10 +211,10 @@ struct LeaderboardPane: View {
         let data = try await membership.export()
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "claudebar-leaderboard-\(membership.username?.value ?? "me").json"
+        panel.nameFieldStringValue = "ai-usage-leaderboard-\(membership.username?.value ?? "me").json"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try data.write(to: url)
-        message = "Saved to \(url.lastPathComponent)."
+        message = "已保存到 \(url.lastPathComponent)。"
     }
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {

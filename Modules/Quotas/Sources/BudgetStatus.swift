@@ -40,9 +40,9 @@ public enum BudgetStatus: String, Sendable, Equatable, Hashable, Comparable {
     /// Text to display on status badges
     public var badgeText: String {
         switch self {
-        case .withinBudget: return "ON TRACK"
-        case .approachingLimit: return "NEAR LIMIT"
-        case .overBudget: return "OVER BUDGET"
+        case .withinBudget: return "预算内"
+        case .approachingLimit: return "接近上限"
+        case .overBudget: return "超出预算"
         }
     }
 

@@ -33,8 +33,8 @@ struct ProvidersPane: View {
 
     private var providerList: some View {
         SettingsPane(
-            title: "Providers",
-            subtitle: "Enable the assistants you use and order them — the menu bar follows this order (⌘1–⌘9 included). Click a provider to configure it."
+            title: "服务商",
+            subtitle: "启用你使用的 AI 服务商并调整排序 — 菜单栏和快捷键（⌘1–⌘9）都会遵循这里的顺序。点击服务商可进入详细配置。"
         ) {
             VStack(spacing: 8) {
                 ForEach(Array(listedProducts.enumerated()), id: \.element.id) { index, tab in
@@ -58,8 +58,8 @@ struct ProvidersPane: View {
                             .foregroundStyle(theme.statusWarning)
                     }
                     Spacer()
-                    Button("Import…", action: chooseImport)
-                    Button("Add Provider…") { addingProvider = true }
+                    Button("导入…", action: chooseImport)
+                    Button("添加服务商…") { addingProvider = true }
                 }
                 .padding(.top, 4)
             }
@@ -93,7 +93,7 @@ struct ProvidersPane: View {
                 importError = nil
                 importing = IdentifiedReview(value: try ProviderCatalog().review(Data(contentsOf: url)))
             } catch {
-                importError = "Not a ClaudeBar provider: \(error.localizedDescription)"
+                importError = "非有效的服务商配置文件：\(error.localizedDescription)"
             }
         }
     }
@@ -117,13 +117,14 @@ private struct ProviderListRow: View {
     @State private var isHovering = false
 
     private var statusText: String {
-        guard tab.isEnabled else { return "Disabled" }
+        guard tab.isEnabled else { return "已禁用" }
         if restWhenEmpty.isResting(tab.provider) { return RestText.row }
         let updated = tab.logins.compactMap { $0.snapshot?.capturedAt }.max()
         let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: "zh-Hans")
         formatter.unitsStyle = .abbreviated
-        let when = updated.map { "Updated \(formatter.localizedString(for: $0, relativeTo: Date()))" } ?? "No data yet"
-        return tab.logins.count > 1 ? "\(tab.logins.count) accounts · \(when)" : when
+        let when = updated.map { "\($0 == $0 ? formatter.localizedString(for: $0, relativeTo: Date()) : "")更新" } ?? "暂无数据"
+        return tab.logins.count > 1 ? "\(tab.logins.count) 个账号 · \(when)" : when
     }
 
     var body: some View {
@@ -195,8 +196,8 @@ private struct ProviderListRow: View {
     /// QuotaMonitor, so this is the single place users shape it.
     private var reorderControls: some View {
         VStack(spacing: 0) {
-            moveButton(symbol: "chevron.up", offset: -1, enabled: canMoveUp, label: "Move \(tab.name) up")
-            moveButton(symbol: "chevron.down", offset: 1, enabled: canMoveDown, label: "Move \(tab.name) down")
+            moveButton(symbol: "chevron.up", offset: -1, enabled: canMoveUp, label: "上移 \(tab.name)")
+            moveButton(symbol: "chevron.down", offset: 1, enabled: canMoveDown, label: "下移 \(tab.name)")
         }
     }
 
@@ -246,7 +247,7 @@ private struct ProviderDetailView: View {
                             .font(theme.font(size: 21, weight: .bold))
                             .foregroundStyle(theme.textPrimary)
 
-                        Text(tab.isEnabled ? "Enabled" : "Disabled")
+                        Text(tab.isEnabled ? "已启用" : "已禁用")
                             .font(theme.font(size: 11, weight: .semibold))
                             .foregroundStyle(tab.isEnabled ? theme.statusHealthy : theme.textTertiary)
                     }
@@ -272,13 +273,13 @@ private struct ProviderDetailView: View {
                     RestWhenEmptyCard(product: tab.provider)
 
                     SettingsCard {
-                        SettingsFieldLabel(text: "CUSTOM WEB CARD")
+                        SettingsFieldLabel(text: "自定义网页卡片")
                             .padding(.bottom, 8)
 
                         CustomCardURLField(providerId: provider.id)
                     }
                 } else {
-                    Text("Enable \(tab.name) to configure it.")
+                    Text("启用「\(tab.name)」后即可进行配置。")
                         .font(theme.font(size: 12, weight: .medium))
                         .foregroundStyle(theme.textTertiary)
                 }
@@ -295,7 +296,7 @@ private struct ProviderDetailView: View {
             HStack(spacing: 5) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 10, weight: .bold))
-                Text("All Providers")
+                Text("全部服务商")
                     .font(theme.font(size: 11, weight: .semibold))
             }
             .foregroundStyle(theme.textSecondary)
@@ -379,7 +380,7 @@ private struct QuotaVisibilityCard: View {
 
     var body: some View {
         SettingsCard {
-            SettingsFieldLabel(text: "QUOTAS")
+            SettingsFieldLabel(text: "配额显示控制")
                 .padding(.bottom, 12)
 
             if let quotas = provider.snapshot?.quotas, quotas.count > 1 {
@@ -391,12 +392,12 @@ private struct QuotaVisibilityCard: View {
                         toggleRow(quota)
                     }
                 }
-                Text(refused ?? "Turn off a quota you don't use: it disappears everywhere and no longer sets \(monitor.lineupName(of: provider))'s status or alerts.")
+                Text(refused ?? "关闭不常用的配额后，它将在所有界面隐藏，且不再参与 \(monitor.lineupName(of: provider)) 的状态判定或提醒。")
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(refused == nil ? theme.textTertiary : theme.statusWarning)
                     .padding(.top, 8)
             } else {
-                Text("No quotas to choose from yet. Refresh \(monitor.lineupName(of: provider)) once, then pick the ones you watch.")
+                Text("暂无可选配额。请先刷新一次 \(monitor.lineupName(of: provider))，再选择需要关注的配额项。")
                     .font(theme.font(size: 11, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             }
@@ -410,7 +411,7 @@ private struct QuotaVisibilityCard: View {
                 get: { !monitor.hiddenQuotaKeys(for: provider).contains(key) },
                 set: { watched in
                     refused = monitor.setQuota(key, hidden: !watched, for: provider)
-                        ? nil : "Keep at least one quota: \(monitor.lineupName(of: provider)) needs something to watch."
+                        ? nil : "至少需保留一个配额：\(monitor.lineupName(of: provider)) 需要至少监控一项指标。"
                 }
             ))
         }

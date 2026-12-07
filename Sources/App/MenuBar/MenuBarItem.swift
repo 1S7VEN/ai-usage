@@ -71,7 +71,7 @@ final class MenuBarItem {
         guard tooltip != self.tooltip else { return }
         self.tooltip = tooltip
         button.toolTip = tooltip.isEmpty ? nil : tooltip
-        button.setAccessibilityLabel(tooltip.isEmpty ? "ClaudeBar" : tooltip)
+        button.setAccessibilityLabel(tooltip.isEmpty ? "AI用量" : tooltip)
     }
 
     /// The appearance the label is drawn for: light or dark menu bar.

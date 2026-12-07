@@ -93,7 +93,7 @@ struct RankCardImage: View {
     private var brand: some View {
         HStack(spacing: 6) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 22, height: 22)
-            Text("ClaudeBar Leaderboard").font(theme.font(size: 13, weight: .heavy)).lineLimit(1).fixedSize()
+            Text("AI用量 排行榜").font(theme.font(size: 13, weight: .heavy)).lineLimit(1).fixedSize()
         }
     }
 
@@ -164,7 +164,7 @@ struct RankCardImage: View {
         HStack {
             Text(Self.boardAddress).lineLimit(1).minimumScaleFactor(0.6)
             Spacer(minLength: 8)
-            Text("tokens only")
+            Text("仅统计 Tokens")
         }
         .font(theme.font(size: 10, weight: .bold))
         .foregroundStyle(theme.textTertiary)
@@ -176,7 +176,7 @@ struct RankCardImage: View {
 
     /// *7 days · All providers*, *30 days · Codex*.
     static func boardLabel(period: BoardPeriod, provider: String?, providerName: (String) -> String) -> String {
-        "\(period.label) · \(provider.map(providerName) ?? "All providers")"
+        "\(period.label) · \(provider.map(providerName) ?? "全部服务商")"
     }
 
     private var membersLine: String? {

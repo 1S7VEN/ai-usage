@@ -203,11 +203,11 @@ public struct UsageSnapshot: Sendable, Equatable {
     public var ageDescription: String {
         let seconds = Int(age)
         if seconds < 60 {
-            return "Just now"
+            return "刚刚"
         } else if seconds < 3600 {
-            return "\(seconds / 60)m ago"
+            return "\(seconds / 60)分钟前"
         } else {
-            return "\(seconds / 3600)h ago"
+            return "\(seconds / 3600)小时前"
         }
     }
 

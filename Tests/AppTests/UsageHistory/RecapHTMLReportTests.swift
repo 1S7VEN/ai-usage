@@ -52,9 +52,9 @@ struct RecapHTMLReportTests {
 
         #expect(html.contains("$20.00"))
         #expect(html.contains("+100%"))
-        #expect(html.contains("This week"))
-        #expect(html.contains("vs last week"))
-        #expect(html.contains("spent"))
+        #expect(html.contains("本周"))
+        #expect(html.contains("较上周"))
+        #expect(html.contains("花费"))
     }
 
     @Test func `should name every provider with its value and share`() {
@@ -89,7 +89,7 @@ struct RecapHTMLReportTests {
 
         #expect(html.contains("20 tokens"))
         #expect(html.contains("2h 0m"))
-        #expect(html.contains("4 sessions"))
+        #expect(html.contains("4 次会话"))
     }
 
     @Test func `should write the days the recap sums`() {
@@ -164,9 +164,9 @@ struct RecapHTMLReportTests {
         let plain = html.components(separatedBy: "<script")[0]
 
         #expect(plain.contains("$20.00"))
-        #expect(plain.contains("Where it went"))
-        #expect(plain.contains("Day by day"))
-        #expect(plain.contains("Highlights"))
+        #expect(plain.contains("用量分布"))
+        #expect(plain.contains("每日趋势"))
+        #expect(plain.contains("亮点汇总"))
     }
 
     // MARK: - What the reader can switch to
@@ -202,13 +202,13 @@ struct RecapHTMLReportTests {
                                     projects: [site])
         let html = report(read(this: ["a": priced(worked)])).html
 
-        #expect(html.contains("Projects"))
+        #expect(html.contains("项目分布"))
         #expect(html.contains(#"<span class="name">site</span><span class="val">$9.00</span>"#))
         #expect(html.contains(#"<span class="name">—</span><span class="val">$3.00</span>"#))
     }
 
     @Test func `should leave the projects out when no log names one`() {
-        #expect(!report(twoProviders).html.contains("Projects"))
+        #expect(!report(twoProviders).html.contains("项目分布"))
     }
 
     /// A day's own figures, and what it held of every split — each part naming its row.
@@ -220,7 +220,7 @@ struct RecapHTMLReportTests {
         let tuesdays = try #require((view["days"] as? [[String: Any]])?[1])
         let models = try #require((tuesdays["parts"] as? [[[String: Any]]])?[1])
 
-        #expect((days[1]["facts"] as? [[String: String]])?.contains { $0["k"] == "Sessions" && $0["v"] == "2" } == true)
+        #expect((days[1]["facts"] as? [[String: String]])?.contains { $0["k"] == "会话数" && $0["v"] == "2" } == true)
         #expect(models.map { $0["value"] as? String } == ["$2.00"])
         #expect(models.map { $0["row"] as? Int } == [1])
     }
@@ -229,7 +229,7 @@ struct RecapHTMLReportTests {
         let recap = read(this: ["a": priced(day(monday, cost: 12), day(tuesday, cost: 8))])
         let html = report(recap).html
 
-        #expect(html.contains("2 of 2"))
+        #expect(html.contains("2 / 2 天"))
         #expect(html.contains("$10.00"))
         #expect(html.contains("$5.00"))
     }
@@ -239,8 +239,8 @@ struct RecapHTMLReportTests {
                                    inputTokens: 1_000, outputTokens: 500, cacheReadTokens: 3_000)
         let html = report(read(this: ["a": priced(kinds)])).html
 
-        #expect(html.contains("Tokens by kind"))
-        #expect(html.contains("Cache read"))
+        #expect(html.contains("Token 分类"))
+        #expect(html.contains("缓存读取"))
         #expect(html.contains("75%"))
     }
 
@@ -255,10 +255,10 @@ struct RecapHTMLReportTests {
         let html = report(read(this: ["a": priced(worked)])).html
         let plain = html.components(separatedBy: "<script")[0]
 
-        #expect(plain.contains("Hour by hour"))
+        #expect(plain.contains("分时段分布"))
         #expect(plain.contains(#"<i class="h4" title="09:00–10:00 · $8.00"></i>"#))
         #expect(plain.contains(#"<i class="h1" title="14:00–15:00 · $2.00"></i>"#))
-        #expect(plain.contains("Busiest hour:"))
+        #expect(plain.contains("最忙时段："))
         #expect(plain.contains("09:00–10:00 · $8.00"))
     }
 
@@ -277,14 +277,14 @@ struct RecapHTMLReportTests {
         let worked = day(monday, cost: 10).with(hours: .known([hour(9, cost: 10)]))
         let html = report(read(this: ["a": priced(worked, day(tuesday, cost: 4))])).html
 
-        #expect(html.contains("no hours kept for this day"))
+        #expect(html.contains("当日未记录小时明细"))
     }
 
     @Test func `should leave the hour by hour out when no day kept its hours`() throws {
         let page = try data(of: report(twoProviders))
         let cost = try #require((page["views"] as? [String: [String: Any]])?["cost"])
 
-        #expect(!report(twoProviders).html.contains("<h2>Hour by hour</h2>"))
+        #expect(!report(twoProviders).html.contains("<h2>分时段分布</h2>"))
         #expect(cost["hours"] == nil)
     }
 
@@ -300,15 +300,15 @@ struct RecapHTMLReportTests {
     @Test func `should say the range held nothing when it did`() {
         let recap = read(this: ["a": priced(DailyUsageStat.empty(for: monday))])
 
-        #expect(report(recap).html.contains("Nothing this week."))
+        #expect(report(recap).html.contains("本周无记录。"))
     }
 
     @Test func `should say the month's words when the range is a month`() {
         let html = report(twoProviders, range: .last(.month)).html
 
-        #expect(html.contains("Last month"))
-        #expect(html.contains("vs the month before"))
-        #expect(html.contains("The month"))
+        #expect(html.contains("上月"))
+        #expect(html.contains("较前一月"))
+        #expect(html.contains("整月概览"))
     }
 
     /// An empty range is said, never zeros — and with nothing to compare, no
@@ -316,6 +316,6 @@ struct RecapHTMLReportTests {
     @Test func `should say an empty month held nothing`() {
         let recap = read(this: ["a": priced(DailyUsageStat.empty(for: monday))])
 
-        #expect(report(recap, range: .last(.month)).html.contains("Nothing last month."))
+        #expect(report(recap, range: .last(.month)).html.contains("上月无记录。"))
     }
 }
