@@ -99,6 +99,29 @@
           {
             "keychain": {
               "service": "gemini",
+              "account": "antigravity",
+              "encoding": "goKeyringBase64",
+              "token": "$.token.access_token",
+              "email": "$.email",
+              "jwtEmail": "$.token.id_token#jwt.email",
+              "topJwtEmail": "$.id_token#jwt.email",
+              "userEmail": "$.user.email"
+            }
+          },
+          {
+            "keychain": {
+              "service": "gemini",
+              "account": "antigravity",
+              "encoding": "goKeyringBase64",
+              "token": "$.access_token",
+              "email": "$.email",
+              "jwtEmail": "$.id_token#jwt.email",
+              "userEmail": "$.user.email"
+            }
+          },
+          {
+            "keychain": {
+              "service": "gemini",
               "account": "antigravity-unified",
               "encoding": "goKeyringBase64",
               "token": "$.token.access_token",
@@ -116,18 +139,6 @@
               "token": "$.access_token",
               "email": "$.email",
               "jwtEmail": "$.id_token#jwt.email",
-              "userEmail": "$.user.email"
-            }
-          },
-          {
-            "keychain": {
-              "service": "gemini",
-              "account": "antigravity",
-              "encoding": "goKeyringBase64",
-              "token": "$.token.access_token",
-              "email": "$.email",
-              "jwtEmail": "$.token.id_token#jwt.email",
-              "topJwtEmail": "$.id_token#jwt.email",
               "userEmail": "$.user.email"
             }
           }

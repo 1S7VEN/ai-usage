@@ -61,6 +61,7 @@ function read(response, context) {
         }
         return null;
     };
+
     const resolveCloudPlan = p => {
         if (!object(p)) return null;
         if (object(p.paidTier)) {
@@ -81,6 +82,14 @@ function read(response, context) {
             }
         }
         return null;
+    };
+
+    const isClientRejected = p => {
+        if (!object(p)) return false;
+        const hasProject = typeof p.cloudaicompanionProject === 'string' && p.cloudaicompanionProject.trim();
+        if (hasProject || object(p.currentTier) || object(p.paidTier)) return false;
+        const ineligible = Array.isArray(p.ineligibleTiers) ? p.ineligibleTiers : [];
+        return ineligible.some(t => object(t) && t.reasonCode === 'GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT');
     };
     // One model's quota: the 5-hour window the model list states.
     const model = (label, info) => {
@@ -138,6 +147,7 @@ function read(response, context) {
     let models = null;
 
     let quotaData = null;
+    let clientRejected = false;
     const summarySources = [];
 
     // From Google: every step's answer by name. The summary is the pools; the
@@ -148,6 +158,7 @@ function read(response, context) {
         for (const p of [data.plan, data.planDaily]) {
             if (!plan && object(p)) plan = resolveCloudPlan(p);
         }
+        clientRejected = !plan && [data.plan, data.planDaily].some(isClientRejected);
         if (!email && object(data.userinfo)) {
             email = normalizeEmail(data.userinfo.email);
         }
@@ -281,6 +292,10 @@ function read(response, context) {
         if (argon) quotas.push(argon);
     }
     if (quotas.length) {
+        const hasMeasuredQuota = quotas.some(q => q.percentRemaining < 99.9 || q.resetsAt != null);
+        if (clientRejected && !hasMeasuredQuota) {
+            return {error: {executionFailed: '当前读取的是 VS Code 凭据（被 Google 拒绝云端配额：GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT，仅返回占位 100%）。请在终端运行 ~/.local/bin/agy 登录后刷新，或在设置中切到 CLI 数据源。'}};
+        }
         const result = {quotas};
         if (plan) result.plan = plan.toUpperCase();
         if (email) result.account = {email};

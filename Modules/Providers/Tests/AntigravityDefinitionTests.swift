@@ -71,7 +71,7 @@ struct AntigravityDefinitionTests {
     /// `renewed`: the login `agy` saves when `agy models` runs.
     /// `cliOutput`: stdout/stderr `agy usage --json` prints (non-nil means `agy` is installed).
     private func make(source: String? = nil, running: Bool = true, app: RunningProgram = Self.app, answers: [String: (Int, String)] = [:], keychain: String? = nil,
-                      keychainAccount: String = "antigravity", renewed: String? = nil, cliOutput: String? = nil, cliExitCode: Int32 = 0, seen: Seen = Seen()) throws -> Provider {
+                      keychainAccount: String = "antigravity", extraKeychain: [String: String] = [:], renewed: String? = nil, cliOutput: String? = nil, cliExitCode: Int32 = 0, seen: Seen = Seen()) throws -> Provider {
         let login = Login(keychain)
         let agyInstalled = renewed != nil || cliOutput != nil
         let commands = MockCLIExecutor()
@@ -100,7 +100,11 @@ struct AntigravityDefinitionTests {
             DataSources.make(source, providerId: definition.id, cliExecutor: commands, network: network,
                              makeTransport: { _, _, _, _ in MockRPCTransport() },
                              keychain: StubKeychain { service, account in
-                                 guard let keychain = login.value, service == "gemini", account == keychainAccount else { return nil }
+                                 guard service == "gemini" else { return nil }
+                                 if let account, let payload = extraKeychain[account] {
+                                     return "go-keyring-base64:" + Data(payload.utf8).base64EncodedString()
+                                 }
+                                 guard let keychain = login.value, account == keychainAccount else { return nil }
                                  return "go-keyring-base64:" + Data(keychain.utf8).base64EncodedString()
                              },
                              scripts: ProviderFactory.builtInScripts, environment: { _ in nil },
@@ -509,5 +513,34 @@ struct AntigravityDefinitionTests {
 
     @Test func `should be available when the app runs on Windows, its path written with backslashes`() async throws {
         #expect(try await make(source: "local", app: Self.windowsApp).isPlainAvailable())
+    }
+
+    @Test func `should reject placeholder 100 quotas when loadCodeAssist reports GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT`() async throws {
+        let placeholderSummary = #"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","remainingFraction":1},{"bucketId":"gemini-weekly","remainingFraction":1}]},{"displayName":"Claude and GPT models","buckets":[{"bucketId":"3p-5h","remainingFraction":1}]}]}"#
+        let placeholderModels = #"{"models":{"gemini-2.5-pro":{"displayName":"Gemini 2.5 Pro","quotaInfo":{"remainingFraction":1}}}}"#
+        let rejectedPlan = #"{"allowedTiers":[],"ineligibleTiers":[{"reasonCode":"GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT"}],"isWorkspaceUser":false}"#
+        let provider = try make(source: "cloud", running: false, answers: [
+            "loadCodeAssist": (200, rejectedPlan),
+            "retrieveUserQuotaSummary": (200, placeholderSummary),
+            "fetchAvailableModels": (200, placeholderModels),
+        ], keychain: #"{"token":{"access_token":"ya29.vsc"}}"#, keychainAccount: "antigravity-unified")
+        await #expect(throws: Error.self) {
+            try await provider.refreshPlain()
+        }
+    }
+
+    @Test func `should prefer antigravity keychain account over antigravity-unified when both exist`() async throws {
+        let seen = Seen()
+        let provider = try make(source: "cloud", running: false, answers: [
+            "retrieveUserQuotaSummary": (200, Self.summaryWithoutGemini),
+            "fetchAvailableModels": (200, Self.models),
+        ], extraKeychain: [
+            "antigravity": #"{"token":{"access_token":"ya29.cli"}}"#,
+            "antigravity-unified": #"{"token":{"access_token":"ya29.vsc"}}"#,
+        ], seen: seen)
+        let snapshot = try await provider.refreshPlain()
+        #expect(!snapshot.quotas.isEmpty)
+        #expect(!seen.requests.isEmpty)
+        #expect(seen.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer ya29.cli" })
     }
 }
