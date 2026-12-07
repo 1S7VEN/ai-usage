@@ -15,7 +15,7 @@ final class KeychainCredentialRepository: CredentialRepository, @unchecked Senda
 
     /// Creates a Keychain credential store with an isolated service name.
     /// - Parameter service: The Keychain service used to namespace credential items.
-    init(service: String = "com.tddworks.claudebar.credentials") {
+    init(service: String = "com.one7.ai-usage.credentials") {
         self.service = service
     }
 

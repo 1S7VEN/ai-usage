@@ -10,7 +10,7 @@ import Foundation
 /// a container, a bare session — nothing is kept and nothing is lost:
 /// `FallbackSigningKeyStore` keeps the key in the app's own store instead.
 struct SecretToolSigningKeyStore: SigningKeyStore {
-    var service = "com.tddworks.claudebar.credentials"
+    var service = "com.one7.ai-usage.credentials"
     var account = "leaderboard-signing-key"
     /// The tool, found on the person's `PATH` unless it is a path.
     var tool = "secret-tool"
