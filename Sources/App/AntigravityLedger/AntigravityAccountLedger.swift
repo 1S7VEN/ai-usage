@@ -81,7 +81,7 @@ public final class AntigravityAccountLedger {
 
     @ObservationIgnored private let fileURL: URL
 
-    public init(fileURL: URL = Self.defaultFileURL) {
+    public init(fileURL: URL = AntigravityAccountLedger.defaultFileURL) {
         self.fileURL = fileURL
         load()
     }
