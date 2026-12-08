@@ -1,5 +1,7 @@
 # AI用量
 
+> **来源与二次开发声明**：本项目基于开源项目 [tddworks/ClaudeBar](https://github.com/tddworks/ClaudeBar)（Apache License 2.0）进行二次开发，主要面向中文界面、品牌图标、Antigravity 多账号自动刷新池与本地进销存/开发场景定制；完整保留上游版权声明与 [NOTICE](NOTICE)。
+
 一站式 macOS 菜单栏 AI 编程助手额度与用量监控工具，基于开源项目 [tddworks/ClaudeBar](https://github.com/tddworks/ClaudeBar)（Apache-2.0）进行 UI、图标、多账号增强与全量简体中文化二次定制。
 
 ## 下载与安装（macOS Apple Silicon）
@@ -23,8 +25,9 @@ open -a /Applications/AI用量.app
 - **全新品牌图标与配色**：使用 `scripts/generate-brand-icons.swift` 生成专属 **AI用量** 圆角矩形图标与菜单栏矢量图标，优化默认深色（Obsidian Slate）/ 浅色（Porcelain Cool）主题与进度条配色。
 - **多账号与 Antigravity 支持**：
   - 支持 Claude / Codex 原生多账号浏览器登录；
-  - 支持读取 VS Code 登录的 Antigravity（`antigravity-unified`）与 ChatGPT 内置 `codex` CLI；
-  - 内置 **Antigravity 多账号切换台账**：在 VS Code 轮切不同账号并刷新时，自动在本地 `~/.claudebar/antigravity-ledger.json` 归档非敏感配额快照（不含任何 Token/密钥），同屏查看多账号剩余比例、备注名与实时重置倒计时。
+  - 优先使用 `agy` CLI 凭据（`service: "gemini", account: "antigravity"`），自动识别并拦截 VS Code 凭据返回 `GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT` 的假 100% 占位数据；
+  - 支持弹窗内一键拉起终端登录 `agy` 并在授权后自动轮询刷新；
+  - 内置 **Antigravity 多账号自动刷新池**：点「`+ 添加账号`」无需手动 `/logout`，每个账号绑定一次即安全存入 macOS 钥匙串专属保险库（`com.one7.ai-usage.antigravity-vault`，硬盘不落明文 Token），此后每次打开弹窗、手动刷新或后台轮询都会自动同步所有已绑定账号的实时余量与重置倒计时（Token 过期自动静默续期）；非敏感台账快照保存在 `~/.claudebar/antigravity-ledger.json`。
 
 ## 从源码构建
 
