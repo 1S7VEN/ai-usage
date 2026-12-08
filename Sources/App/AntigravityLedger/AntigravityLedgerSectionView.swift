@@ -13,6 +13,7 @@ struct AntigravityLedgerSectionView: View {
     @State private var settings = AppSettings.shared
     @State private var ledger = AntigravityAccountLedger.shared
     @State private var vault = AntigravityVaultService.shared
+    @State private var selectedTerminalId: String = AntigravityCLILoginHelper.preferredTerminal?.id ?? "com.apple.Terminal"
     @State private var editingEmail: String?
     @State private var draftNickname = ""
 
@@ -130,6 +131,40 @@ struct AntigravityLedgerSectionView: View {
                 .padding(.vertical, 4)
                 .background(Capsule().fill(theme.statusHealthy.opacity(0.16)))
             } else if let onAddAccount {
+                let terminals = AntigravityCLILoginHelper.availableTerminals()
+                if terminals.count > 1 {
+                    let currentName = terminals.first(where: { $0.id == selectedTerminalId })?.name ?? "终端"
+                    Menu {
+                        ForEach(terminals) { term in
+                            Button {
+                                selectedTerminalId = term.id
+                                AntigravityCLILoginHelper.setPreferredTerminal(id: term.id)
+                            } label: {
+                                if term.id == selectedTerminalId {
+                                    Label(term.name, systemImage: "checkmark")
+                                } else {
+                                    Text(term.name)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 2) {
+                            Image(systemName: "apple.terminal")
+                                .popoverFont(9)
+                            Image(systemName: "chevron.down")
+                                .popoverFont(7)
+                        }
+                        .foregroundStyle(theme.textSecondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(theme.glassBackground.opacity(0.7)))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("选择登录终端（当前：\(currentName)）")
+                }
+
                 Button(action: onAddAccount) {
                     HStack(spacing: 3) {
                         Image(systemName: "plus")

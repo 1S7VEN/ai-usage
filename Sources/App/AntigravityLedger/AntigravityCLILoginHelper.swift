@@ -9,6 +9,55 @@ enum AntigravityCLILoginHelper {
         case addAccount
     }
 
+    struct TerminalAppOption: Identifiable, Equatable, Sendable {
+        let id: String
+        let name: String
+        let appURL: URL
+    }
+
+    static let preferredTerminalKey = "com.one7.ai-usage.preferredTerminalBundleId"
+
+    private static let knownTerminals: [(bundleId: String, name: String, fallbackPaths: [String])] = [
+        ("com.apple.Terminal", "终端 (Terminal)", ["/System/Applications/Utilities/Terminal.app"]),
+        ("com.googlecode.iterm2", "iTerm2", ["/Applications/iTerm.app"]),
+        ("com.mitchellh.ghostty", "Ghostty", ["/Applications/Ghostty.app"]),
+        ("dev.warp.Warp-Stable", "Warp", ["/Applications/Warp.app"]),
+        ("com.github.wez.wezterm", "WezTerm", ["/Applications/WezTerm.app"]),
+        ("net.kovidgoyal.kitty", "Kitty", ["/Applications/kitty.app"]),
+        ("org.alacritty", "Alacritty", ["/Applications/Alacritty.app"]),
+    ]
+
+    @MainActor
+    static func availableTerminals() -> [TerminalAppOption] {
+        let fm = FileManager.default
+        var results: [TerminalAppOption] = []
+        for entry in knownTerminals {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: entry.bundleId) {
+                results.append(TerminalAppOption(id: entry.bundleId, name: entry.name, appURL: url))
+                continue
+            }
+            if let path = entry.fallbackPaths.first(where: { fm.fileExists(atPath: $0) }) {
+                results.append(TerminalAppOption(id: entry.bundleId, name: entry.name, appURL: URL(fileURLWithPath: path)))
+            }
+        }
+        return results
+    }
+
+    @MainActor
+    static var preferredTerminal: TerminalAppOption? {
+        let available = availableTerminals()
+        if let saved = UserDefaults.standard.string(forKey: preferredTerminalKey),
+           let matched = available.first(where: { $0.id == saved }) {
+            return matched
+        }
+        return available.first
+    }
+
+    @MainActor
+    static func setPreferredTerminal(id: String) {
+        UserDefaults.standard.set(id, forKey: preferredTerminalKey)
+    }
+
     static func resolveAgyPath(configuredPath: String?) -> String? {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser.path
@@ -30,7 +79,11 @@ enum AntigravityCLILoginHelper {
 
     @discardableResult
     @MainActor
-    static func launchTerminalLogin(configuredPath: String?, mode: LoginMode = .signIn) -> Bool {
+    static func launchTerminalLogin(
+        configuredPath: String?,
+        mode: LoginMode = .signIn,
+        terminalBundleId: String? = nil
+    ) -> Bool {
         let resolved = resolveAgyPath(configuredPath: configuredPath)
         let scriptURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("ai-usage-agy-login.command", isDirectory: false)
@@ -77,6 +130,21 @@ enum AntigravityCLILoginHelper {
         do {
             try body.write(to: scriptURL, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: scriptURL.path)
+            let available = availableTerminals()
+            let targetAppURL = terminalBundleId.flatMap { id in available.first(where: { $0.id == id })?.appURL }
+                ?? preferredTerminal?.appURL
+            if let targetAppURL {
+                let config = NSWorkspace.OpenConfiguration()
+                config.activates = true
+                NSWorkspace.shared.open([scriptURL], withApplicationAt: targetAppURL, configuration: config) { _, error in
+                    if error != nil {
+                        Task { @MainActor in
+                            _ = NSWorkspace.shared.open(scriptURL)
+                        }
+                    }
+                }
+                return true
+            }
             return NSWorkspace.shared.open(scriptURL)
         } catch {
             return false

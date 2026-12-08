@@ -60,6 +60,7 @@ struct MenuContentView: View {
     @State private var page: PopoverPage = .provider
     @State private var agyLoginWatchTask: Task<Void, Never>?
     @State private var isWatchingAgyLogin = false
+    @State private var selectedTerminalId: String = AntigravityCLILoginHelper.preferredTerminal?.id ?? "com.apple.Terminal"
 
     /// Every provider in the lineup as a card, for the All page.
     private var overview: Overview { Overview(monitor) }
@@ -1550,19 +1551,59 @@ struct MenuContentView: View {
                 .padding(.horizontal, 16)
 
             if selectedProviderId == "antigravity" {
-                Button(action: launchAgyCLILogin) {
-                    HStack(spacing: 6) {
-                        Image(systemName: isWatchingAgyLogin ? "arrow.trianglehead.2.counterclockwise" : "terminal.fill")
-                            .popoverFont(11)
-                        Text(isWatchingAgyLogin ? "等待浏览器登录，完成后自动刷新..." : "一键终端登录 agy（自动同步台账）")
-                            .popoverFont(11, weight: .semibold)
+                let terminals = AntigravityCLILoginHelper.availableTerminals()
+                let currentTermName = terminals.first(where: { $0.id == selectedTerminalId })?.name
+                    ?? AntigravityCLILoginHelper.preferredTerminal?.name
+                    ?? "终端 (Terminal)"
+
+                VStack(spacing: 8) {
+                    Button(action: launchAgyCLILogin) {
+                        HStack(spacing: 6) {
+                            Image(systemName: isWatchingAgyLogin ? "arrow.trianglehead.2.counterclockwise" : "terminal.fill")
+                                .popoverFont(11)
+                            Text(isWatchingAgyLogin ? "等待浏览器登录，完成后自动刷新..." : "一键终端登录 agy（自动同步台账）")
+                                .popoverFont(11, weight: .semibold)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(theme.accentGradient))
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(Capsule().fill(theme.accentGradient))
+                    .buttonStyle(.plain)
+
+                    if terminals.count > 1 {
+                        Menu {
+                            ForEach(terminals) { term in
+                                Button {
+                                    selectedTerminalId = term.id
+                                    AntigravityCLILoginHelper.setPreferredTerminal(id: term.id)
+                                } label: {
+                                    if term.id == selectedTerminalId {
+                                        Label(term.name, systemImage: "checkmark")
+                                    } else {
+                                        Text(term.name)
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "apple.terminal")
+                                    .popoverFont(9)
+                                Text("登录终端：\(currentTermName)")
+                                    .popoverFont(10, weight: .medium)
+                                Image(systemName: "chevron.down")
+                                    .popoverFont(8)
+                            }
+                            .foregroundStyle(theme.textSecondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(theme.glassBackground.opacity(0.65)))
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                    }
                 }
-                .buttonStyle(.plain)
                 .padding(.top, 2)
             }
         }
@@ -1582,7 +1623,11 @@ struct MenuContentView: View {
     }
 
     private func launchAgyCLILogin() {
-        _ = AntigravityCLILoginHelper.launchTerminalLogin(configuredPath: monitor.selectedTab?.provider.configuration.cliPath)
+        _ = AntigravityCLILoginHelper.launchTerminalLogin(
+            configuredPath: monitor.selectedTab?.provider.configuration.cliPath,
+            mode: .signIn,
+            terminalBundleId: selectedTerminalId
+        )
         agyLoginWatchTask?.cancel()
         isWatchingAgyLogin = true
         agyLoginWatchTask = Task {
