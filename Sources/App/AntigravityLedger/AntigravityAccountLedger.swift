@@ -152,6 +152,58 @@ public final class AntigravityAccountLedger {
         }
     }
 
+    /// Updates or inserts a ledger entry refreshed from the persistent multi-account vault,
+    /// without overriding which account is currently active in `agy` unless none is set yet.
+    public func recordVaultUpdate(
+        email: String,
+        planBadge: String?,
+        quotas: [AntigravityLedgerQuota],
+        capturedAt: Date,
+        sourceLabel: String?
+    ) {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedEmail.isEmpty, !quotas.isEmpty else { return }
+
+        let key = trimmedEmail.lowercased()
+        var changed = false
+        if activeEmail == nil {
+            activeEmail = key
+            changed = true
+        }
+
+        if let index = entries.firstIndex(where: { $0.id == key }) {
+            let existing = entries[index]
+            let resolvedPlan = planBadge ?? existing.planBadge
+            let updated = AntigravityLedgerEntry(
+                email: existing.email,
+                nickname: existing.nickname,
+                planBadge: resolvedPlan,
+                quotas: quotas,
+                capturedAt: capturedAt,
+                sourceLabel: sourceLabel
+            )
+            if updated != existing {
+                entries[index] = updated
+                changed = true
+            }
+        } else {
+            let created = AntigravityLedgerEntry(
+                email: trimmedEmail,
+                nickname: "",
+                planBadge: planBadge,
+                quotas: quotas,
+                capturedAt: capturedAt,
+                sourceLabel: sourceLabel
+            )
+            entries.append(created)
+            changed = true
+        }
+
+        if changed {
+            save()
+        }
+    }
+
     public func rename(email: String, to nickname: String) {
         let key = email.lowercased()
         guard let index = entries.firstIndex(where: { $0.id == key }) else { return }
@@ -180,6 +232,9 @@ public final class AntigravityAccountLedger {
         }
         if entries.count != before {
             save()
+        }
+        Task {
+            await AntigravityVaultService.shared.removeAccountFromVault(email: email)
         }
     }
 

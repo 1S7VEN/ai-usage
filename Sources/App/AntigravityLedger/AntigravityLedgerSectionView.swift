@@ -5,12 +5,14 @@ import Providers
 /// Renders all archived Antigravity accounts switched through VS Code,
 /// showing last recorded remaining percentages, live reset countdowns, and inline nicknames.
 struct AntigravityLedgerSectionView: View {
-    var isWatchingCLILogin: Bool = false
-    var onLaunchCLILogin: (() -> Void)? = nil
+    var onRefreshAll: (() -> Void)? = nil
+    var onAddAccount: (() -> Void)? = nil
+    var onCancelAddAccount: (() -> Void)? = nil
 
     @Environment(\.appTheme) private var theme
     @State private var settings = AppSettings.shared
     @State private var ledger = AntigravityAccountLedger.shared
+    @State private var vault = AntigravityVaultService.shared
     @State private var editingEmail: String?
     @State private var draftNickname = ""
 
@@ -19,11 +21,22 @@ struct AntigravityLedgerSectionView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
-            if ledger.entries.count == 1, let only = ledger.entries.first {
-                singleEntryHint(only: only)
-            } else if ledger.entries.count >= 2 {
-                multiEntrySection(now: now)
+            VStack(alignment: .leading, spacing: 6) {
+                if ledger.entries.count == 1, let only = ledger.entries.first {
+                    singleEntryHint(only: only)
+                } else if ledger.entries.count >= 2 {
+                    multiEntrySection(now: now)
+                }
+                if let status = vault.statusMessage, !status.isEmpty {
+                    Text(status)
+                        .popoverFont(9, weight: .medium)
+                        .foregroundStyle(theme.accentPrimary)
+                        .padding(.horizontal, 6)
+                }
             }
+        }
+        .task {
+            await vault.syncVaultedFlags()
         }
     }
 
@@ -32,12 +45,12 @@ struct AntigravityLedgerSectionView: View {
             Image(systemName: "person.2.fill")
                 .popoverFont(10)
                 .foregroundStyle(theme.accentPrimary)
-            Text("多账号台账（已记 1 个：\(settings.shown(only.displayName))）· 点右侧「CLI 切号登录」可自动切换并同屏记录多个账号")
+            Text("多账号自动池（已记 \(settings.shown(only.displayName))）· 点右侧「+ 添加账号」一次绑定即永久全自动刷新")
                 .popoverFont(10, weight: .medium)
                 .foregroundStyle(theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            cliLoginPill
+            vaultActionControls
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -60,7 +73,7 @@ struct AntigravityLedgerSectionView: View {
                     .foregroundStyle(theme.textPrimary)
 
                 if readyInactiveCount > 0 {
-                    Text("\(readyInactiveCount) 个已重置可用")
+                    Text("\(readyInactiveCount) 个已重置")
                         .popoverFont(9, weight: .semibold)
                         .foregroundStyle(theme.statusHealthy)
                         .padding(.horizontal, 6)
@@ -70,7 +83,7 @@ struct AntigravityLedgerSectionView: View {
 
                 Spacer(minLength: 4)
 
-                cliLoginPill
+                vaultActionControls
             }
             .padding(.horizontal, 4)
 
@@ -81,28 +94,57 @@ struct AntigravityLedgerSectionView: View {
     }
 
     @ViewBuilder
-    private var cliLoginPill: some View {
-        if let onLaunchCLILogin {
-            Button(action: onLaunchCLILogin) {
-                HStack(spacing: 4) {
-                    Image(systemName: isWatchingCLILogin ? "arrow.trianglehead.2.counterclockwise" : "terminal.fill")
-                        .popoverFont(9)
-                    Text(isWatchingCLILogin ? "等待登录..." : "CLI 切号登录")
-                        .popoverFont(9, weight: .semibold)
+    private var vaultActionControls: some View {
+        HStack(spacing: 5) {
+            if !vault.vaultedEmails.isEmpty, let onRefreshAll {
+                Button(action: onRefreshAll) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.clockwise")
+                            .popoverFont(9)
+                        Text(vault.isRefreshingAll ? "同步中" : "全部刷新")
+                            .popoverFont(9, weight: .semibold)
+                    }
+                    .foregroundStyle(vault.isRefreshingAll ? theme.statusHealthy : theme.textSecondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(theme.glassBackground.opacity(0.7)))
                 }
-                .foregroundStyle(isWatchingCLILogin ? theme.statusHealthy : theme.accentPrimary)
+                .buttonStyle(.plain)
+                .disabled(vault.isRefreshingAll || vault.isAddingAccount)
+                .help("并发刷新已绑定的全部账号余量（过期自动静默续期）")
+            }
+
+            if vault.isAddingAccount {
+                HStack(spacing: 4) {
+                    Text("等待新号…")
+                        .popoverFont(9, weight: .semibold)
+                        .foregroundStyle(theme.statusHealthy)
+                    if let onCancelAddAccount {
+                        Button("取消", action: onCancelAddAccount)
+                            .popoverFont(9, weight: .semibold)
+                            .foregroundStyle(theme.textTertiary)
+                            .buttonStyle(.plain)
+                    }
+                }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(
-                    Capsule().fill((isWatchingCLILogin ? theme.statusHealthy : theme.accentPrimary).opacity(0.16))
-                )
+                .background(Capsule().fill(theme.statusHealthy.opacity(0.16)))
+            } else if let onAddAccount {
+                Button(action: onAddAccount) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "plus")
+                            .popoverFont(9, weight: .bold)
+                        Text("添加账号")
+                            .popoverFont(9, weight: .semibold)
+                    }
+                    .foregroundStyle(theme.accentPrimary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(theme.accentPrimary.opacity(0.16)))
+                }
+                .buttonStyle(.plain)
+                .help("自动暂存原号并打开终端登录新账号（无需手动 /logout）")
             }
-            .buttonStyle(.plain)
-            .help("在终端打开 agy 登录并自动刷新当前号余量")
-        } else {
-            Text("自动归档")
-                .popoverFont(9, weight: .medium)
-                .foregroundStyle(theme.textTertiary)
         }
     }
 
@@ -132,6 +174,15 @@ struct AntigravityLedgerSectionView: View {
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(Capsule().fill(theme.accentPrimary.opacity(0.85)))
+                        }
+
+                        if vault.vaultedEmails.contains(entry.id) {
+                            Text("自动")
+                                .popoverFont(8, weight: .semibold)
+                                .foregroundStyle(theme.statusHealthy)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(theme.statusHealthy.opacity(0.16)))
                         }
                     }
 

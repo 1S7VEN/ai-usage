@@ -227,8 +227,14 @@ struct MenuContentView: View {
             if showsAll {
                 await monitor.refreshAll(kind: .passive)
                 await readUsage()
+                await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
             } else {
                 await refreshPage(kind: .passive)
+                if selectedProviderId == "antigravity" {
+                    await AntigravityVaultService.shared.refreshAllVaultedAccounts(
+                        configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                    )
+                }
             }
 
             // Check for updates when menu opens (no UI unless update found)
@@ -400,9 +406,17 @@ struct MenuContentView: View {
             Task {
                 await monitor.refreshAll()
                 await readUsage()
+                await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
             }
         } else {
-            Task { await refreshPage() }
+            Task {
+                await refreshPage()
+                if selectedProviderId == "antigravity" {
+                    await AntigravityVaultService.shared.refreshAllVaultedAccounts(
+                        configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                    )
+                }
+            }
         }
     }
 
@@ -740,17 +754,32 @@ struct MenuContentView: View {
                     .opacity(report.isLastSeen ? 0.55 : 1)
                 if selectedProviderId == "antigravity" {
                     AntigravityLedgerSectionView(
-                        isWatchingCLILogin: isWatchingAgyLogin,
-                        onLaunchCLILogin: launchAgyCLILogin
+                        onRefreshAll: {
+                            Task {
+                                await AntigravityVaultService.shared.refreshAllVaultedAccounts(
+                                    configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                                )
+                            }
+                        },
+                        onAddAccount: {
+                            AntigravityVaultService.shared.startAddAccountFlow(
+                                configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                            ) {
+                                await refreshPage(kind: .interactive)
+                            }
+                        },
+                        onCancelAddAccount: {
+                            AntigravityVaultService.shared.cancelAddAccountFlow()
+                        }
                     )
                         .onAppear {
-                            AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
+                            recordAndCaptureAntigravityLedger(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
                         }
                         .onChange(of: snapshot.capturedAt) { _, _ in
-                            AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
+                            recordAndCaptureAntigravityLedger(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
                         }
                         .onChange(of: snapshot.accountEmail) { _, _ in
-                            AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
+                            recordAndCaptureAntigravityLedger(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
                         }
                 }
             }
@@ -768,8 +797,23 @@ struct MenuContentView: View {
                 emptyState
                 if selectedProviderId == "antigravity", !AntigravityAccountLedger.shared.entries.isEmpty {
                     AntigravityLedgerSectionView(
-                        isWatchingCLILogin: isWatchingAgyLogin,
-                        onLaunchCLILogin: launchAgyCLILogin
+                        onRefreshAll: {
+                            Task {
+                                await AntigravityVaultService.shared.refreshAllVaultedAccounts(
+                                    configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                                )
+                            }
+                        },
+                        onAddAccount: {
+                            AntigravityVaultService.shared.startAddAccountFlow(
+                                configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                            ) {
+                                await refreshPage(kind: .interactive)
+                            }
+                        },
+                        onCancelAddAccount: {
+                            AntigravityVaultService.shared.cancelAddAccountFlow()
+                        }
                     )
                 }
             }
@@ -1492,6 +1536,15 @@ struct MenuContentView: View {
         .frame(minHeight: 140)
         .frame(maxWidth: .infinity)
         .glassCard()
+    }
+
+    private func recordAndCaptureAntigravityLedger(snapshot: UsageSnapshot, sourceLabel: String?) {
+        AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: sourceLabel)
+        if let email = snapshot.accountEmail, !email.isEmpty {
+            Task {
+                await AntigravityVaultService.shared.captureCurrentActive(email: email)
+            }
+        }
     }
 
     private func launchAgyCLILogin() {

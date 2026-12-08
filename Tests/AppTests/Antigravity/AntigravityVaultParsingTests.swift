@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+@testable import ClaudeBar
+
+@Suite("Antigravity Keychain Vault Parsing Tests")
+struct AntigravityVaultParsingTests {
+    @Test
+    func `should decode go-keyring-base64 payload and extract token and email`() throws {
+        let header = Data(#"{"alg":"RS256"}"#.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let claims = Data(#"{"email":"vault.user@gmail.com","sub":"123"}"#.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let jwt = "\(header).\(claims).sig"
+        let json = #"{"token":{"access_token":"ya29.test-token","id_token":"\#(jwt)"}}"#
+        let encoded = "go-keyring-base64:" + Data(json.utf8).base64EncodedString()
+
+        #expect(AntigravityKeychainVault.extractAccessToken(from: encoded) == "ya29.test-token")
+        #expect(AntigravityKeychainVault.extractEmail(from: encoded) == "vault.user@gmail.com")
+    }
+
+    @Test
+    func `should extract plain JSON credential without prefix`() throws {
+        let json = #"{"access_token":"ya29.plain","user":{"email":"plain.user@gmail.com"}}"#
+        #expect(AntigravityKeychainVault.extractAccessToken(from: json) == "ya29.plain")
+        #expect(AntigravityKeychainVault.extractEmail(from: json) == "plain.user@gmail.com")
+    }
+
+    @Test
+    func `should parse loadCodeAssist valid plan and client rejection`() throws {
+        let validData = Data(#"{"cloudaicompanionProject":"proj-123","paidTier":{"name":"Google AI Pro"}}"#.utf8)
+        let valid = AntigravityVaultService.parseLoadCodeAssist(validData)
+        #expect(valid.project == "proj-123")
+        #expect(valid.planBadge == "GOOGLE AI PRO")
+        #expect(!valid.isClientRejected)
+
+        let rejectedData = Data(#"{"allowedTiers":[],"ineligibleTiers":[{"reasonCode":"GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT"}]}"#.utf8)
+        let rejected = AntigravityVaultService.parseLoadCodeAssist(rejectedData)
+        #expect(rejected.project == nil)
+        #expect(rejected.planBadge == nil)
+        #expect(rejected.isClientRejected)
+    }
+
+    @Test
+    func `should parse quota summary including proto3 zero omission and ignore epoch zero reset`() throws {
+        let payload = """
+        {
+          "groups": [
+            {
+              "name": "Gemini Models",
+              "buckets": [
+                {"id": "gemini-5h", "remaining_fraction": 0.25, "reset_time": "2026-12-08T06:20:00Z"},
+                {"id": "gemini-weekly", "remaining_fraction": 0.31, "reset_time": "2026-12-14T03:49:19Z"}
+              ]
+            },
+            {
+              "name": "Claude and GPT models",
+              "buckets": [
+                {"id": "3p-5h", "reset_time": "2026-12-08T07:00:00Z"},
+                {"id": "3p-weekly", "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z"}
+              ]
+            }
+          ]
+        }
+        """
+        let quotas = AntigravityVaultService.parseQuotaSummary(Data(payload.utf8))
+        #expect(quotas.count == 4)
+
+        let byId = Dictionary(uniqueKeysWithValues: quotas.map { ($0.id, $0) })
+        #expect(byId["session"]?.percentRemaining == 25)
+        #expect(byId["session"]?.resetsAt != nil)
+        #expect(byId["weekly"]?.percentRemaining == 31)
+        #expect(byId["model:Claude 5h"]?.percentRemaining == 0)
+        #expect(byId["model:Claude 5h"]?.resetsAt != nil)
+        #expect(byId["model:Claude 7d"]?.percentRemaining == 100)
+        #expect(byId["model:Claude 7d"]?.resetsAt == nil)
+    }
+}

@@ -152,6 +152,10 @@ final class StatusItemLabelDriver {
                 let agSource = ag.answeredByLabel
                 Task { @MainActor in
                     AntigravityAccountLedger.shared.record(snapshot: agSnapshot, sourceLabel: agSource)
+                    if let email = agSnapshot.accountEmail, !email.isEmpty {
+                        await AntigravityVaultService.shared.captureCurrentActive(email: email)
+                    }
+                    await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
                 }
             }
         }
