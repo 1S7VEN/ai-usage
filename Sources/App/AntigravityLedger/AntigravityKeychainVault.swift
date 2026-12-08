@@ -21,17 +21,11 @@ public actor AntigravityKeychainVault {
 
     @discardableResult
     public func writeActiveAgyCredential(_ raw: String, trustedAgyPath: String? = nil) -> Bool {
-        var trusted: [String] = ["/usr/bin/security"]
-        if let trustedAgyPath, !trustedAgyPath.isEmpty {
-            let resolved = URL(fileURLWithPath: trustedAgyPath).resolvingSymlinksInPath().path
-            if !trusted.contains(resolved) { trusted.append(resolved) }
-            if !trusted.contains(trustedAgyPath) { trusted.append(trustedAgyPath) }
-        }
+        if readActiveAgyCredential() == raw { return true }
         return writeGenericPassword(
             raw,
             service: Self.agyService,
-            account: Self.agyAccount,
-            trustedApplications: trusted
+            account: Self.agyAccount
         )
     }
 
@@ -45,11 +39,11 @@ public actor AntigravityKeychainVault {
     public func saveVaultCredential(_ raw: String, forEmail email: String) -> Bool {
         let key = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !key.isEmpty, !raw.isEmpty else { return false }
+        if readVaultCredential(forEmail: key) == raw { return true }
         return writeGenericPassword(
             raw,
             service: Self.vaultService,
-            account: key,
-            trustedApplications: ["/usr/bin/security"]
+            account: key
         )
     }
 
@@ -121,16 +115,12 @@ public actor AntigravityKeychainVault {
     private func writeGenericPassword(
         _ value: String,
         service: String,
-        account: String,
-        trustedApplications: [String]
+        account: String
     ) -> Bool {
         let hex = Data(value.utf8).map { String(format: "%02x", $0) }.joined()
         let escService = escapeInteractiveArg(service)
         let escAccount = escapeInteractiveArg(account)
-        let trustFlags = trustedApplications
-            .map { "-T \"\(escapeInteractiveArg($0))\"" }
-            .joined(separator: " ")
-        let command = "add-generic-password -U -s \"\(escService)\" -a \"\(escAccount)\" \(trustFlags) -X \(hex)\n"
+        let command = "add-generic-password -U -s \"\(escService)\" -a \"\(escAccount)\" -X \(hex)\n"
         let (status, _, stderr) = runSecurity(["-i"], stdin: command)
         return status == 0 && !stderr.contains("security:")
     }
