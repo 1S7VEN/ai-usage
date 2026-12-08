@@ -92,12 +92,17 @@ public final class AntigravityAccountLedger {
             .appendingPathComponent("antigravity-ledger.json", isDirectory: false)
     }
 
-    /// Records the latest non-secret snapshot for an Antigravity account identified by email.
+    /// Records the latest non-secret snapshot for an Antigravity account identified by email,
+    /// or under a shared CLI slot when answered via `agy usage --json` without an email.
     public func record(snapshot: UsageSnapshot, sourceLabel: String?) {
         guard snapshot.providerId == "antigravity" else { return }
-        guard let rawEmail = snapshot.accountEmail?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !rawEmail.isEmpty else { return }
+        let trimmedEmail = snapshot.accountEmail?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasEmail = trimmedEmail.map { !$0.isEmpty } ?? false
+        let isCLISource = sourceLabel?.localizedCaseInsensitiveContains("cli") == true
+        let isCLIFallback = !hasEmail && isCLISource && !snapshot.quotas.isEmpty
+        guard hasEmail || isCLIFallback else { return }
 
+        let rawEmail = hasEmail ? (trimmedEmail ?? "cli-active") : "cli-active"
         let key = rawEmail.lowercased()
         let mappedQuotas = snapshot.quotas.map { quota in
             AntigravityLedgerQuota(
@@ -116,9 +121,10 @@ public final class AntigravityAccountLedger {
 
         if let index = entries.firstIndex(where: { $0.id == key }) {
             let existing = entries[index]
+            let resolvedNickname = existing.nickname.isEmpty && isCLIFallback ? "CLI 当前账号" : existing.nickname
             let updated = AntigravityLedgerEntry(
                 email: rawEmail,
-                nickname: existing.nickname,
+                nickname: resolvedNickname,
                 planBadge: plan,
                 quotas: mappedQuotas,
                 capturedAt: snapshot.capturedAt,
@@ -131,7 +137,7 @@ public final class AntigravityAccountLedger {
         } else {
             let created = AntigravityLedgerEntry(
                 email: rawEmail,
-                nickname: "",
+                nickname: isCLIFallback ? "CLI 当前账号" : "",
                 planBadge: plan,
                 quotas: mappedQuotas,
                 capturedAt: snapshot.capturedAt,

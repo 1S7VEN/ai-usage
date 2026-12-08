@@ -294,7 +294,7 @@ function read(response, context) {
     if (quotas.length) {
         const hasMeasuredQuota = quotas.some(q => q.percentRemaining < 99.9 || q.resetsAt != null);
         if (clientRejected && !hasMeasuredQuota) {
-            return {error: {executionFailed: '当前读取的是 VS Code 凭据（被 Google 拒绝云端配额：GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT，仅返回占位 100%）。请在终端运行 ~/.local/bin/agy 登录后刷新，或在设置中切到 CLI 数据源。'}};
+            return {error: {executionFailed: '当前读取的是 VS Code 凭据（Google 限制该客户端云端配额）。请点击下方「一键终端登录 agy」，浏览器登录后将自动刷新并记入台账。'}};
         }
         const result = {quotas};
         if (plan) result.plan = plan.toUpperCase();

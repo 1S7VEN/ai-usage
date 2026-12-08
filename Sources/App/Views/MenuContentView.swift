@@ -58,6 +58,8 @@ struct MenuContentView: View {
     @State private var hiddenAccountIds: Set<String> = []
     /// The page under the pills: All, the Leaderboard, or the selected provider.
     @State private var page: PopoverPage = .provider
+    @State private var agyLoginWatchTask: Task<Void, Never>?
+    @State private var isWatchingAgyLogin = false
 
     /// Every provider in the lineup as a card, for the All page.
     private var overview: Overview { Overview(monitor) }
@@ -251,6 +253,11 @@ struct MenuContentView: View {
                     await readUsage()
                 }
             }
+        }
+        .onDisappear {
+            agyLoginWatchTask?.cancel()
+            agyLoginWatchTask = nil
+            isWatchingAgyLogin = false
         }
     }
 
@@ -732,7 +739,10 @@ struct MenuContentView: View {
                 statsGrid(snapshot: snapshot)
                     .opacity(report.isLastSeen ? 0.55 : 1)
                 if selectedProviderId == "antigravity" {
-                    AntigravityLedgerSectionView()
+                    AntigravityLedgerSectionView(
+                        isWatchingCLILogin: isWatchingAgyLogin,
+                        onLaunchCLILogin: launchAgyCLILogin
+                    )
                         .onAppear {
                             AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: provider.answeredByLabel)
                         }
@@ -757,7 +767,10 @@ struct MenuContentView: View {
             VStack(spacing: 12) {
                 emptyState
                 if selectedProviderId == "antigravity", !AntigravityAccountLedger.shared.entries.isEmpty {
-                    AntigravityLedgerSectionView()
+                    AntigravityLedgerSectionView(
+                        isWatchingCLILogin: isWatchingAgyLogin,
+                        onLaunchCLILogin: launchAgyCLILogin
+                    )
                 }
             }
         }
@@ -1455,11 +1468,55 @@ struct MenuContentView: View {
                 .popoverFont(11, weight: .semibold)
                 .foregroundStyle(theme.textTertiary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
+
+            if selectedProviderId == "antigravity" {
+                Button(action: launchAgyCLILogin) {
+                    HStack(spacing: 6) {
+                        Image(systemName: isWatchingAgyLogin ? "arrow.trianglehead.2.counterclockwise" : "terminal.fill")
+                            .popoverFont(11)
+                        Text(isWatchingAgyLogin ? "等待浏览器登录，完成后自动刷新..." : "一键终端登录 agy（自动同步台账）")
+                            .popoverFont(11, weight: .semibold)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(theme.accentGradient))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+            }
         }
-        .frame(height: 140)
+        .padding(.vertical, 18)
+        .frame(minHeight: 140)
         .frame(maxWidth: .infinity)
         .glassCard()
+    }
+
+    private func launchAgyCLILogin() {
+        _ = AntigravityCLILoginHelper.launchTerminalLogin(configuredPath: monitor.selectedTab?.provider.configuration.cliPath)
+        agyLoginWatchTask?.cancel()
+        isWatchingAgyLogin = true
+        agyLoginWatchTask = Task {
+            defer {
+                if !Task.isCancelled {
+                    isWatchingAgyLogin = false
+                }
+            }
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .seconds(3))
+                if Task.isCancelled { return }
+                guard selectedProviderId == "antigravity" else { return }
+                await refreshPage(kind: .interactive)
+                if let snapshot = selectedLogin?.snapshot,
+                   selectedLogin?.lastError == nil,
+                   !snapshot.quotas.isEmpty {
+                    AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: selectedLogin?.answeredByLabel)
+                    return
+                }
+            }
+        }
     }
 
     // MARK: - Action Bar

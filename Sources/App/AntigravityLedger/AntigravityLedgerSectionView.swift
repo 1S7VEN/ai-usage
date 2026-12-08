@@ -5,6 +5,9 @@ import Providers
 /// Renders all archived Antigravity accounts switched through VS Code,
 /// showing last recorded remaining percentages, live reset countdowns, and inline nicknames.
 struct AntigravityLedgerSectionView: View {
+    var isWatchingCLILogin: Bool = false
+    var onLaunchCLILogin: (() -> Void)? = nil
+
     @Environment(\.appTheme) private var theme
     @State private var settings = AppSettings.shared
     @State private var ledger = AntigravityAccountLedger.shared
@@ -29,11 +32,12 @@ struct AntigravityLedgerSectionView: View {
             Image(systemName: "person.2.fill")
                 .popoverFont(10)
                 .foregroundStyle(theme.accentPrimary)
-            Text("多账号台账（已记 1 个：\(settings.shown(only.displayName))）· 在 VS Code 切其他号并刷新即同屏保留")
+            Text("多账号台账（已记 1 个：\(settings.shown(only.displayName))）· 点右侧「CLI 切号登录」可自动切换并同屏记录多个账号")
                 .popoverFont(10, weight: .medium)
                 .foregroundStyle(theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
+            cliLoginPill
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -66,15 +70,39 @@ struct AntigravityLedgerSectionView: View {
 
                 Spacer(minLength: 4)
 
-                Text("VSC 切号自动归档")
-                    .popoverFont(9, weight: .medium)
-                    .foregroundStyle(theme.textTertiary)
+                cliLoginPill
             }
             .padding(.horizontal, 4)
 
             ForEach(Array(ledger.entries.enumerated()), id: \.element.id) { index, entry in
                 entryCard(entry: entry, index: index, now: now)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var cliLoginPill: some View {
+        if let onLaunchCLILogin {
+            Button(action: onLaunchCLILogin) {
+                HStack(spacing: 4) {
+                    Image(systemName: isWatchingCLILogin ? "arrow.trianglehead.2.counterclockwise" : "terminal.fill")
+                        .popoverFont(9)
+                    Text(isWatchingCLILogin ? "等待登录..." : "CLI 切号登录")
+                        .popoverFont(9, weight: .semibold)
+                }
+                .foregroundStyle(isWatchingCLILogin ? theme.statusHealthy : theme.accentPrimary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule().fill((isWatchingCLILogin ? theme.statusHealthy : theme.accentPrimary).opacity(0.16))
+                )
+            }
+            .buttonStyle(.plain)
+            .help("在终端打开 agy 登录并自动刷新当前号余量")
+        } else {
+            Text("自动归档")
+                .popoverFont(9, weight: .medium)
+                .foregroundStyle(theme.textTertiary)
         }
     }
 
@@ -107,7 +135,7 @@ struct AntigravityLedgerSectionView: View {
                         }
                     }
 
-                    if !entry.nickname.isEmpty {
+                    if !entry.nickname.isEmpty && entry.id != "cli-active" {
                         Text(settings.shown(entry.email))
                             .popoverFont(9, weight: .medium)
                             .foregroundStyle(theme.textTertiary)
