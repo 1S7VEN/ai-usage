@@ -225,16 +225,15 @@ struct MenuContentView: View {
             // Which page is showing is this view's; who is fetched is the
             // domain's — All is everyone, a tab is its unpaused logins.
             if showsAll {
+                Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil) }
                 await monitor.refreshAll(kind: .passive)
                 await readUsage()
-                await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
             } else {
-                await refreshPage(kind: .passive)
                 if selectedProviderId == "antigravity" {
-                    await AntigravityVaultService.shared.refreshAllVaultedAccounts(
-                        configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
-                    )
+                    let agyPath = monitor.selectedTab?.provider.configuration.cliPath
+                    Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: agyPath) }
                 }
+                await refreshPage(kind: .passive)
             }
 
             // Check for updates when menu opens (no UI unless update found)
@@ -403,19 +402,18 @@ struct MenuContentView: View {
         BinaryLocator.invalidateCaches()
         Task { await leaderboard.refresh() }
         if showsAll {
+            Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil) }
             Task {
                 await monitor.refreshAll()
                 await readUsage()
-                await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
             }
         } else {
+            if selectedProviderId == "antigravity" {
+                let agyPath = monitor.selectedTab?.provider.configuration.cliPath
+                Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: agyPath) }
+            }
             Task {
                 await refreshPage()
-                if selectedProviderId == "antigravity" {
-                    await AntigravityVaultService.shared.refreshAllVaultedAccounts(
-                        configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
-                    )
-                }
             }
         }
     }
@@ -791,7 +789,43 @@ struct MenuContentView: View {
                 .opacity(animateIn ? 1 : 0)
                 .animation(.easeOut(duration: 0.5).delay(0.2), value: animateIn)
         } else if selectedLogin?.isSyncing == true {
-            loadingState
+            if selectedProviderId == "antigravity", !AntigravityAccountLedger.shared.entries.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("正在异步刷新最新余量…")
+                            .popoverFont(11, weight: .semibold)
+                            .foregroundStyle(theme.textSecondary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .glassCard()
+
+                    AntigravityLedgerSectionView(
+                        onRefreshAll: {
+                            Task {
+                                await AntigravityVaultService.shared.refreshAllVaultedAccounts(
+                                    configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                                )
+                            }
+                        },
+                        onAddAccount: {
+                            AntigravityVaultService.shared.startAddAccountFlow(
+                                configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                            ) {
+                                await refreshPage(kind: .interactive)
+                            }
+                        },
+                        onCancelAddAccount: {
+                            AntigravityVaultService.shared.cancelAddAccountFlow()
+                        }
+                    )
+                }
+            } else {
+                loadingState
+            }
         } else {
             VStack(spacing: 12) {
                 emptyState

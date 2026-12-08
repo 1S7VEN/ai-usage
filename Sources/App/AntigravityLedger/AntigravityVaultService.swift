@@ -18,11 +18,11 @@ public final class AntigravityVaultService {
     @ObservationIgnored private var addAccountTask: Task<Void, Never>?
     @ObservationIgnored private var backupBeforeAdd: String?
 
-    private static let hubUserAgent = "antigravity/hub/2.38.0 darwin/arm64"
-    private static let loadCodeAssistURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist")!
-    private static let summaryDailyURL = URL(string: "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary")!
-    private static let summaryProdURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary")!
-    private static let userInfoURL = URL(string: "https://www.googleapis.com/oauth2/v2/userinfo")!
+    private nonisolated static let hubUserAgent = "antigravity/hub/2.38.0 darwin/arm64"
+    private nonisolated static let loadCodeAssistURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist")!
+    private nonisolated static let summaryDailyURL = URL(string: "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary")!
+    private nonisolated static let summaryProdURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary")!
+    private nonisolated static let userInfoURL = URL(string: "https://www.googleapis.com/oauth2/v2/userinfo")!
 
     public init() {}
 
@@ -71,7 +71,7 @@ public final class AntigravityVaultService {
             if let embedded = AntigravityKeychainVault.extractEmail(from: activeRaw) {
                 activeEmail = embedded
             } else {
-                activeEmail = await fetchUserInfoEmail(accessToken: activeToken)
+                activeEmail = await Self.fetchUserInfoEmail(accessToken: activeToken)
             }
             if let activeEmail {
                 let key = activeEmail.lowercased()
@@ -91,27 +91,36 @@ public final class AntigravityVaultService {
         let resolvedAgyPath = AntigravityCLILoginHelper.resolveAgyPath(configuredPath: configuredAgyPath)
         var updatedCount = 0
 
-        for email in orderedEmails {
-            guard var raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: email),
-                  var token = AntigravityKeychainVault.extractAccessToken(from: raw) else {
-                continue
-            }
+        await withTaskGroup(of: (email: String, planBadge: String?, quotas: [AntigravityLedgerQuota])?.self) { group in
+            for email in orderedEmails {
+                group.addTask {
+                    guard let raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: email),
+                          var token = AntigravityKeychainVault.extractAccessToken(from: raw) else {
+                        return nil
+                    }
 
-            var result = await fetchAccountQuota(accessToken: token)
-            if case .unauthorized = result, let agyPath = resolvedAgyPath {
-                if let renewed = await AntigravityKeychainVault.shared.renewVaultCredential(forEmail: email, agyPath: agyPath),
-                   let newToken = AntigravityKeychainVault.extractAccessToken(from: renewed) {
-                    raw = renewed
-                    token = newToken
-                    result = await fetchAccountQuota(accessToken: token)
+                    var result = await Self.fetchAccountQuota(accessToken: token)
+                    if case .unauthorized = result, let agyPath = resolvedAgyPath {
+                        if let renewed = await AntigravityKeychainVault.shared.renewVaultCredential(forEmail: email, agyPath: agyPath),
+                           let newToken = AntigravityKeychainVault.extractAccessToken(from: renewed) {
+                            token = newToken
+                            result = await Self.fetchAccountQuota(accessToken: token)
+                        }
+                    }
+
+                    if case .success(let planBadge, let quotas) = result, !quotas.isEmpty {
+                        return (email, planBadge, quotas)
+                    }
+                    return nil
                 }
             }
 
-            if case .success(let planBadge, let quotas) = result, !quotas.isEmpty {
+            for await item in group {
+                guard let item else { continue }
                 AntigravityAccountLedger.shared.recordVaultUpdate(
-                    email: email,
-                    planBadge: planBadge,
-                    quotas: quotas,
+                    email: item.email,
+                    planBadge: item.planBadge,
+                    quotas: item.quotas,
                     capturedAt: Date(),
                     sourceLabel: "Cloud 自动池"
                 )
@@ -142,7 +151,7 @@ public final class AntigravityVaultService {
                     if let embedded = AntigravityKeychainVault.extractEmail(from: previousRaw) {
                         prevEmail = embedded
                     } else {
-                        prevEmail = await fetchUserInfoEmail(accessToken: prevToken)
+                        prevEmail = await Self.fetchUserInfoEmail(accessToken: prevToken)
                     }
                     if let prevEmail {
                         if await vault.saveVaultCredential(previousRaw, forEmail: prevEmail) {
@@ -183,7 +192,7 @@ public final class AntigravityVaultService {
                 if let embedded = AntigravityKeychainVault.extractEmail(from: raw) {
                     resolvedEmail = embedded
                 } else {
-                    resolvedEmail = await fetchUserInfoEmail(accessToken: token)
+                    resolvedEmail = await Self.fetchUserInfoEmail(accessToken: token)
                 }
 
                 guard let email = resolvedEmail, !email.isEmpty else {
@@ -194,7 +203,7 @@ public final class AntigravityVaultService {
                 _ = await vault.saveVaultCredential(raw, forEmail: key)
                 vaultedEmails.insert(key)
 
-                if case .success(let planBadge, let quotas) = await fetchAccountQuota(accessToken: token),
+                if case .success(let planBadge, let quotas) = await Self.fetchAccountQuota(accessToken: token),
                    !quotas.isEmpty {
                     AntigravityAccountLedger.shared.recordVaultUpdate(
                         email: email,
@@ -248,14 +257,14 @@ public final class AntigravityVaultService {
 
     // MARK: - Network Queries
 
-    private enum FetchResult {
+    private enum FetchResult: Sendable {
         case success(planBadge: String?, quotas: [AntigravityLedgerQuota])
         case unauthorized
         case rejectedPlaceholder
         case failed
     }
 
-    private func fetchAccountQuota(accessToken: String) async -> FetchResult {
+    private nonisolated static func fetchAccountQuota(accessToken: String) async -> FetchResult {
         var planInfo = ParsedPlan(project: nil, planBadge: nil, isClientRejected: false)
         if let planRes = await postJSON(url: Self.loadCodeAssistURL, token: accessToken, body: [
             "metadata": [
@@ -313,7 +322,7 @@ public final class AntigravityVaultService {
         return .success(planBadge: planInfo.planBadge, quotas: quotas)
     }
 
-    private func fetchUserInfoEmail(accessToken: String) async -> String? {
+    private nonisolated static func fetchUserInfoEmail(accessToken: String) async -> String? {
         var req = URLRequest(url: Self.userInfoURL, timeoutInterval: 10)
         req.httpMethod = "GET"
         req.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -328,7 +337,7 @@ public final class AntigravityVaultService {
         return trimmed.contains("@") ? trimmed : nil
     }
 
-    private func postJSON(url: URL, token: String, body: [String: Any]) async -> (status: Int, data: Data)? {
+    private nonisolated static func postJSON(url: URL, token: String, body: [String: Any]) async -> (status: Int, data: Data)? {
         var req = URLRequest(url: url, timeoutInterval: 15)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -342,7 +351,6 @@ public final class AntigravityVaultService {
             guard let http = resp as? HTTPURLResponse else { return nil }
             return (http.statusCode, data)
         } catch {
-            AppLog.ui.error("AntigravityVaultService request failed: \(error.localizedDescription)")
             return nil
         }
     }
