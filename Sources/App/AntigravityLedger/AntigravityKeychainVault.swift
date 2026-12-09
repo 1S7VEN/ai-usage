@@ -11,16 +11,44 @@ public actor AntigravityKeychainVault {
     public static let agyAccount = "antigravity"
     public static let vaultService = "com.one7.ai-usage.antigravity-vault"
 
+    public static var agyTokenFileURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".gemini", isDirectory: true)
+            .appendingPathComponent("antigravity-cli", isDirectory: true)
+            .appendingPathComponent("antigravity-oauth-token", isDirectory: false)
+    }
+
     public init() {}
 
     // MARK: - Active agy CLI slot
 
     public func readActiveAgyCredential() -> String? {
-        readGenericPassword(service: Self.agyService, account: Self.agyAccount)
+        if let fileData = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8) {
+            let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return trimmed
+            }
+        }
+        return readGenericPassword(service: Self.agyService, account: Self.agyAccount)
     }
 
     @discardableResult
     public func writeActiveAgyCredential(_ raw: String, trustedAgyPath: String? = nil) -> Bool {
+        let cliDir = Self.agyTokenFileURL.deletingLastPathComponent()
+        if FileManager.default.fileExists(atPath: cliDir.path) {
+            let jsonContent = Self.unwrapToJSONString(raw) ?? raw
+            if let existing = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8),
+               existing == jsonContent {
+                return true
+            }
+            do {
+                try jsonContent.write(to: Self.agyTokenFileURL, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.agyTokenFileURL.path)
+                return true
+            } catch {
+                return false
+            }
+        }
         if readActiveAgyCredential() == raw { return true }
         return writeGenericPassword(
             raw,
@@ -30,6 +58,7 @@ public actor AntigravityKeychainVault {
     }
 
     public func clearActiveAgyCredential() {
+        try? FileManager.default.removeItem(at: Self.agyTokenFileURL)
         deleteGenericPassword(service: Self.agyService, account: Self.agyAccount)
     }
 
@@ -225,22 +254,24 @@ public actor AntigravityKeychainVault {
 
     // MARK: - Payload Parsers (Pure, Non-Secret Return Values)
 
-    public nonisolated static func decodeGoKeyringPayload(_ raw: String) -> [String: Any]? {
+    public nonisolated static func unwrapToJSONString(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        let jsonData: Data?
         let prefix = "go-keyring-base64:"
         if trimmed.hasPrefix(prefix) {
             let encoded = String(trimmed.dropFirst(prefix.count))
-            jsonData = Data(base64Encoded: encoded)
+            guard let data = Data(base64Encoded: encoded) else { return nil }
+            return String(data: data, encoding: .utf8)
         } else if trimmed.hasPrefix("{") {
-            jsonData = trimmed.data(using: .utf8)
-        } else {
-            jsonData = nil
+            return trimmed
         }
+        return nil
+    }
 
-        guard let data = jsonData,
+    public nonisolated static func decodeGoKeyringPayload(_ raw: String) -> [String: Any]? {
+        guard let jsonString = unwrapToJSONString(raw),
+              let data = jsonString.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
@@ -265,6 +296,7 @@ public actor AntigravityKeychainVault {
         guard let json = decodeGoKeyringPayload(raw) else { return nil }
 
         let directCandidates: [String?] = [
+            json["id_token_email"] as? String,
             json["email"] as? String,
             (json["user"] as? [String: Any])?["email"] as? String,
         ]

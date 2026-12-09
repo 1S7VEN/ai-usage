@@ -30,6 +30,22 @@ struct AntigravityVaultParsingTests {
     }
 
     @Test
+    func `should extract id_token_email from agy 1.5.27 file credential`() throws {
+        let json = #"{"token":{"access_token":"ya29.cli-file","token_type":"Bearer","refresh_token":"1//test"},"auth_method":"personal","id_token_email":"cli.file@gmail.com","writer_id":"test"}"#
+        #expect(AntigravityKeychainVault.extractAccessToken(from: json) == "ya29.cli-file")
+        #expect(AntigravityKeychainVault.extractEmail(from: json) == "cli.file@gmail.com")
+    }
+
+    @Test
+    func `should unwrap go-keyring-base64 and pass through raw JSON`() throws {
+        let rawJson = #"{"token":{"access_token":"ya29.unwrap"},"id_token_email":"unwrap@gmail.com"}"#
+        let encoded = "go-keyring-base64:" + Data(rawJson.utf8).base64EncodedString()
+        #expect(AntigravityKeychainVault.unwrapToJSONString(encoded) == rawJson)
+        #expect(AntigravityKeychainVault.unwrapToJSONString("  \(rawJson)\n") == rawJson)
+        #expect(AntigravityKeychainVault.unwrapToJSONString("invalid-not-json") == nil)
+    }
+
+    @Test
     func `should parse loadCodeAssist valid plan and client rejection`() throws {
         let validData = Data(#"{"cloudaicompanionProject":"proj-123","paidTier":{"name":"Google AI Pro"}}"#.utf8)
         let valid = AntigravityVaultService.parseLoadCodeAssist(validData)

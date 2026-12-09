@@ -97,6 +97,16 @@
       "credential": {
         "firstOf": [
           {
+            "jsonFile": {
+              "path": "{{account.home}}/.gemini/antigravity-cli/antigravity-oauth-token",
+              "token": "$.token.access_token",
+              "email": "$.id_token_email",
+              "jwtEmail": "$.token.id_token#jwt.email",
+              "topJwtEmail": "$.id_token#jwt.email",
+              "userEmail": "$.user.email"
+            }
+          },
+          {
             "keychain": {
               "service": "gemini",
               "account": "antigravity",
