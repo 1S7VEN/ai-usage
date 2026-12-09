@@ -61,6 +61,8 @@ struct MenuContentView: View {
     @State private var agyLoginWatchTask: Task<Void, Never>?
     @State private var isWatchingAgyLogin = false
     @State private var selectedTerminalId: String = AntigravityCLILoginHelper.preferredTerminal?.id ?? "com.apple.Terminal"
+    @State private var copiedUsageFeedback = false
+    @State private var copyFeedbackResetTask: Task<Void, Never>?
 
     /// Every provider in the lineup as a card, for the All page.
     private var overview: Overview { Overview(monitor) }
@@ -1655,18 +1657,18 @@ struct MenuContentView: View {
 
     private var actionBar: some View {
         HStack(spacing: 10) {
-            // Dashboard Button
-            WrappedActionButton(
-                icon: "safari.fill",
-                label: "控制台",
-                gradient: theme.accentGradient
-            ) {
-                if let url = selectedLogin.flatMap(monitor.dashboardURL(of:)) {
-                    NSWorkspace.shared.open(url)
+            // Dashboard Button (shown only when the selected provider defines a console URL)
+            if let dashboardURL = selectedLogin.flatMap(monitor.dashboardURL(of:)) {
+                WrappedActionButton(
+                    icon: "safari.fill",
+                    label: "控制台",
+                    gradient: theme.accentGradient
+                ) {
+                    NSWorkspace.shared.open(dashboardURL)
                 }
+                .keyboardShortcut("d")
+                .help("打开控制台 (⌘D)")
             }
-            .keyboardShortcut("d")
-            .help("打开控制台 (⌘D)")
 
             // Refresh Button — always here, a ? block in the header or not.
             WrappedActionButton(
@@ -1678,6 +1680,16 @@ struct MenuContentView: View {
             )
             .keyboardShortcut("r")
             .help("刷新 (⌘R)")
+
+            // Copy All Usage Button
+            WrappedActionButton(
+                icon: copiedUsageFeedback ? "checkmark" : "doc.on.doc",
+                label: copiedUsageFeedback ? "已复制" : "复制",
+                gradient: theme.accentGradient,
+                action: copyAllUsageSummary
+            )
+            .keyboardShortcut("c")
+            .help("复制全部用量信息 (⌘C)")
 
             Spacer()
 
@@ -1774,7 +1786,7 @@ struct MenuContentView: View {
         selectedLogin?.guestPasses
     }
 
-    /// Fetch guest passes and show the share view
+    /// Fetches guest passes and shows the share view
     private func fetchAndShowPasses() async {
         guard let guestPasses else {
             return
@@ -1792,6 +1804,135 @@ struct MenuContentView: View {
             // Provider stores the error in passError, which the popover surfaces
             // as SharePassErrorOverlay — a failed click is never silent.
         }
+    }
+
+    private func copyAllUsageSummary() {
+        let now = Date()
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let timestamp = formatter.string(from: now)
+
+        let text: String
+        if !showsAll && !showsLeaderboard {
+            let tabId = monitor.selectedTab?.id ?? selectedProviderId
+            if tabId == "antigravity" || tabId.hasPrefix("antigravity"),
+               let ledgerText = formattedAntigravityLedgerSection(
+                   title: "Antigravity 用量汇总（\(timestamp)）",
+                   now: now
+               ) {
+                text = ledgerText
+            } else {
+                let accounts = monitor.selectedTab?.logins ?? [selectedLogin].compactMap { $0 }
+                let titleName = monitor.selectedTab?.name
+                    ?? selectedLogin.map(monitor.lineupName(of:))
+                    ?? selectedProviderId
+                text = formattedAccountsSection(
+                    title: "\(titleName) 用量汇总（\(timestamp)）",
+                    accounts: accounts,
+                    now: now
+                ) ?? "\(titleName) 用量汇总（\(timestamp)）\n暂无可用用量数据"
+            }
+        } else {
+            var sections: [String] = []
+            for tab in monitor.tabs {
+                if tab.id == "antigravity",
+                   let ledgerText = formattedAntigravityLedgerSection(title: "【\(tab.name)】", now: now) {
+                    sections.append(ledgerText)
+                } else if let accountText = formattedAccountsSection(title: "【\(tab.name)】", accounts: tab.logins, now: now) {
+                    sections.append(accountText)
+                }
+            }
+            if sections.isEmpty {
+                text = "AI 用量汇总（\(timestamp)）\n暂无可用用量数据"
+            } else {
+                text = "AI 用量汇总（\(timestamp)）\n\n" + sections.joined(separator: "\n\n")
+            }
+        }
+
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+
+        copiedUsageFeedback = true
+        copyFeedbackResetTask?.cancel()
+        copyFeedbackResetTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.8))
+            guard !Task.isCancelled else { return }
+            copiedUsageFeedback = false
+        }
+    }
+
+    private func formattedAntigravityLedgerSection(title: String, now: Date) -> String? {
+        let ledger = AntigravityAccountLedger.shared
+        guard !ledger.entries.isEmpty else { return nil }
+
+        var lines: [String] = [title]
+        for (index, entry) in ledger.entries.enumerated() {
+            let trimmedNickname = entry.nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+            let shownEmail = settings.shown(entry.email)
+            let displayTitle = trimmedNickname.isEmpty ? shownEmail : "\(trimmedNickname) (\(shownEmail))"
+            let planPart = entry.planBadge.map { " [\($0)]" } ?? ""
+            let activePart = (entry.id == ledger.activeEmail) ? "（当前）" : ""
+            lines.append("\(index + 1). \(displayTitle)\(planPart)\(activePart)")
+
+            for quota in entry.quotas {
+                let pct = Int(quota.effectivePercentRemaining(at: now).rounded())
+                let resetSuffix: String
+                if quota.hasReset(at: now) {
+                    resetSuffix = "（已重置）"
+                } else if let resetsAt = quota.resetsAt {
+                    resetSuffix = "（距重置 \(QuotaCardText.duration(.seconds(resetsAt.timeIntervalSince(now))))）"
+                } else if let resetText = quota.resetText, !resetText.isEmpty {
+                    resetSuffix = "（\(resetText)）"
+                } else {
+                    resetSuffix = ""
+                }
+                lines.append("  - \(quota.title): \(pct)%\(resetSuffix)")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func formattedAccountsSection(title: String, accounts: [Account], now: Date) -> String? {
+        guard !accounts.isEmpty else { return nil }
+        var lines: [String] = [title]
+        var hasContent = false
+
+        for (index, account) in accounts.enumerated() {
+            let snapshot = monitor.usage(of: account) ?? account.snapshot
+            let rawName = snapshot?.accountEmail
+                ?? account.email
+                ?? (account.label.isEmpty ? account.displayName : account.label)
+            let displayName = settings.shown(rawName)
+            let badgeText = snapshot?.accountTier?.badgeText
+            let planPart = badgeText.flatMap { $0.isEmpty ? nil : " [\($0)]" } ?? ""
+            let prefix = accounts.count > 1 ? "\(index + 1). " : ""
+            lines.append("\(prefix)\(displayName)\(planPart)")
+
+            if let snapshot, !snapshot.quotas.isEmpty {
+                hasContent = true
+                for quota in snapshot.quotas {
+                    let pct = Int(quota.percentRemaining.rounded())
+                    let resetSuffix: String
+                    if let resetsAt = quota.resetsAt {
+                        if now >= resetsAt {
+                            resetSuffix = "（已重置）"
+                        } else {
+                            resetSuffix = "（距重置 \(QuotaCardText.duration(.seconds(resetsAt.timeIntervalSince(now))))）"
+                        }
+                    } else if let resetText = quota.resetText, !resetText.isEmpty {
+                        resetSuffix = "（\(resetText)）"
+                    } else {
+                        resetSuffix = ""
+                    }
+                    lines.append("  - \(QuotaLabel(quota).name): \(pct)%\(resetSuffix)")
+                }
+            } else if let error = account.lastError {
+                hasContent = true
+                lines.append("  - 不可用：\(error.localizedDescription)")
+            }
+        }
+
+        return hasContent ? lines.joined(separator: "\n") : nil
     }
 }
 

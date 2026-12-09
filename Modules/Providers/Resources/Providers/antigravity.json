@@ -2,7 +2,7 @@
   "profile": {
     "id": "antigravity",
     "name": "Antigravity",
-    "links": {},
+    "links": { "dashboard": "https://antigravity.google/" },
     "look": {
       "symbol": "wand.and.stars",
       "icon": "AntigravityIcon",
