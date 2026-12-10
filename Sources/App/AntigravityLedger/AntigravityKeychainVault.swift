@@ -95,30 +95,54 @@ public actor AntigravityKeychainVault {
         return status == 0
     }
 
-    /// Silently swaps a vaulted account's credential into `gemini/antigravity`,
-    /// invokes headless `agy models` to refresh the OAuth token via its `refresh_token`,
-    /// saves the renewed credential back to the vault, and restores the user's previous active slot.
+    /// Renews a vaulted account's OAuth credential inside an isolated temporary HOME
+    /// directory (`HOME=<temp> agy models`), then saves the renewed credential back
+    /// to the vault without ever touching the user's active global Antigravity login.
     public func renewVaultCredential(forEmail email: String, agyPath: String) async -> String? {
+        let fm = FileManager.default
         guard let targetBlob = readVaultCredential(forEmail: email),
-              FileManager.default.isExecutableFile(atPath: agyPath) else {
+              fm.isExecutableFile(atPath: agyPath) else {
             return nil
         }
 
-        let originalActive = readActiveAgyCredential()
+        let tempHome = fm.temporaryDirectory
+            .appendingPathComponent("ai-usage-agy-renew-\(UUID().uuidString)", isDirectory: true)
+        let cliDir = tempHome
+            .appendingPathComponent(".gemini", isDirectory: true)
+            .appendingPathComponent("antigravity-cli", isDirectory: true)
+        let tempTokenURL = cliDir.appendingPathComponent("antigravity-oauth-token", isDirectory: false)
+        let xdgConfigURL = tempHome.appendingPathComponent(".config", isDirectory: true)
+
         defer {
-            if let originalActive, !originalActive.isEmpty {
-                _ = writeActiveAgyCredential(originalActive, trustedAgyPath: agyPath)
-            } else {
-                clearActiveAgyCredential()
-            }
+            try? fm.removeItem(at: tempHome)
         }
 
-        guard writeActiveAgyCredential(targetBlob, trustedAgyPath: agyPath) else {
+        do {
+            try fm.createDirectory(at: cliDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try fm.createDirectory(at: xdgConfigURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let jsonContent = Self.unwrapToJSONString(targetBlob) ?? targetBlob
+            try jsonContent.write(to: tempTokenURL, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tempTokenURL.path)
+        } catch {
             return nil
         }
 
-        let exitCode = await runHeadlessCLI(path: agyPath, args: ["models"], timeoutSeconds: 25)
-        guard exitCode == 0, let renewed = readActiveAgyCredential(), !renewed.isEmpty else {
+        let exitCode = await runHeadlessCLI(
+            path: agyPath,
+            args: ["models"],
+            timeoutSeconds: 25,
+            environmentOverrides: [
+                "HOME": tempHome.path,
+                "XDG_CONFIG_HOME": xdgConfigURL.path,
+            ]
+        )
+        guard exitCode == 0,
+              let rawRenewed = try? String(contentsOf: tempTokenURL, encoding: .utf8) else {
+            return nil
+        }
+
+        let renewed = rawRenewed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !renewed.isEmpty else {
             return nil
         }
 
@@ -216,11 +240,23 @@ public actor AntigravityKeychainVault {
         }
     }
 
-    private func runHeadlessCLI(path: String, args: [String], timeoutSeconds: Int) async -> Int32 {
+    private func runHeadlessCLI(
+        path: String,
+        args: [String],
+        timeoutSeconds: Int,
+        environmentOverrides: [String: String] = [:]
+    ) async -> Int32 {
         await withCheckedContinuation { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: path)
             process.arguments = args
+            if !environmentOverrides.isEmpty {
+                var env = ProcessInfo.processInfo.environment
+                for (key, value) in environmentOverrides {
+                    env[key] = value
+                }
+                process.environment = env
+            }
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
             process.standardInput = FileHandle.nullDevice

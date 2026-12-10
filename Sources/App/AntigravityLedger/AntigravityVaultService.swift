@@ -16,7 +16,7 @@ public final class AntigravityVaultService {
     public private(set) var statusMessage: String?
 
     @ObservationIgnored private var addAccountTask: Task<Void, Never>?
-    @ObservationIgnored private var backupBeforeAdd: String?
+    @ObservationIgnored private var addAccountTempHome: URL?
 
     private nonisolated static let hubUserAgent = "antigravity/hub/2.38.0 darwin/arm64"
     private nonisolated static let loadCodeAssistURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist")!
@@ -133,57 +133,77 @@ public final class AntigravityVaultService {
         }
     }
 
-    /// Backs up & temporarily clears `gemini/antigravity` so `agy` opens straight into
-    /// Google OAuth sign-in without requiring `/logout`, then captures the new account permanently.
+    /// Launches an interactive `agy` login inside an isolated temporary HOME
+    /// so adding another account never overwrites VS Code or the active global CLI session.
     public func startAddAccountFlow(configuredAgyPath: String?, onCaptured: @escaping @MainActor () async -> Void) {
         addAccountTask?.cancel()
+        cleanupAddAccountTempHome()
         isAddingAccount = true
-        statusMessage = "正在备份原账号并打开终端登录新号…"
+        statusMessage = "正在准备独立隔离登录环境…"
 
         addAccountTask = Task {
+            let fm = FileManager.default
             let vault = AntigravityKeychainVault.shared
-            let previousRaw = await vault.readActiveAgyCredential()
-            backupBeforeAdd = previousRaw
 
-            if let previousRaw {
-                if let prevToken = AntigravityKeychainVault.extractAccessToken(from: previousRaw) {
-                    let prevEmail: String?
-                    if let embedded = AntigravityKeychainVault.extractEmail(from: previousRaw) {
-                        prevEmail = embedded
-                    } else {
-                        prevEmail = await Self.fetchUserInfoEmail(accessToken: prevToken)
-                    }
-                    if let prevEmail {
-                        if await vault.saveVaultCredential(previousRaw, forEmail: prevEmail) {
-                            vaultedEmails.insert(prevEmail.lowercased())
-                        }
-                    }
+            // Read-only capture of whichever global account is active so it is also vaulted.
+            if let activeRaw = await vault.readActiveAgyCredential(),
+               let activeToken = AntigravityKeychainVault.extractAccessToken(from: activeRaw) {
+                let activeEmail: String?
+                if let embedded = AntigravityKeychainVault.extractEmail(from: activeRaw) {
+                    activeEmail = embedded
+                } else {
+                    activeEmail = await Self.fetchUserInfoEmail(accessToken: activeToken)
                 }
-                await vault.clearActiveAgyCredential()
+                if let activeEmail, await vault.saveVaultCredential(activeRaw, forEmail: activeEmail) {
+                    vaultedEmails.insert(activeEmail.lowercased())
+                }
             }
+
+            let tempHome = fm.temporaryDirectory
+                .appendingPathComponent("ai-usage-agy-add-\(UUID().uuidString)", isDirectory: true)
+            let xdgConfig = tempHome.appendingPathComponent(".config", isDirectory: true)
+            do {
+                try fm.createDirectory(at: tempHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                try fm.createDirectory(at: xdgConfig, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            } catch {
+                try? fm.removeItem(at: tempHome)
+                isAddingAccount = false
+                statusMessage = "无法创建隔离目录，已保留原账号"
+                return
+            }
+            addAccountTempHome = tempHome
 
             let launched = AntigravityCLILoginHelper.launchTerminalLogin(
                 configuredPath: configuredAgyPath,
-                mode: .addAccount
+                mode: .addAccount,
+                isolatedHomeURL: tempHome
             )
             guard launched else {
-                await restoreBackupIfNeeded()
+                cleanupAddAccountTempHome()
                 isAddingAccount = false
-                statusMessage = "无法打开终端，已恢复原账号"
+                statusMessage = "无法打开终端，原账号未受影响"
                 return
             }
 
-            statusMessage = "请在终端按 Enter 选 Google OAuth 登录新号"
+            statusMessage = "请在终端按 Enter 选 Google OAuth 登录新号（不影响 VS Code）"
+            let tokenFileURL = tempHome
+                .appendingPathComponent(".gemini", isDirectory: true)
+                .appendingPathComponent("antigravity-cli", isDirectory: true)
+                .appendingPathComponent("antigravity-oauth-token", isDirectory: false)
 
             for _ in 0..<90 {
                 try? await Task.sleep(for: .seconds(2))
                 if Task.isCancelled {
-                    await restoreBackupIfNeeded()
+                    cleanupAddAccountTempHome()
                     isAddingAccount = false
                     return
                 }
 
-                guard let raw = await vault.readActiveAgyCredential(),
+                guard let rawContent = try? String(contentsOf: tokenFileURL, encoding: .utf8) else {
+                    continue
+                }
+                let raw = rawContent.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !raw.isEmpty,
                       let token = AntigravityKeychainVault.extractAccessToken(from: raw) else {
                     continue
                 }
@@ -214,31 +234,25 @@ public final class AntigravityVaultService {
                     )
                 }
 
-                backupBeforeAdd = nil
+                cleanupAddAccountTempHome()
                 isAddingAccount = false
                 statusMessage = "已绑定 \(email)，以后全自动刷新"
                 await onCaptured()
                 return
             }
 
-            await restoreBackupIfNeeded()
+            cleanupAddAccountTempHome()
             isAddingAccount = false
-            statusMessage = "添加账号超时，已恢复原登录状态"
+            statusMessage = "添加账号超时，原账号未受影响"
         }
     }
 
     public func cancelAddAccountFlow() {
         addAccountTask?.cancel()
         addAccountTask = nil
+        cleanupAddAccountTempHome()
         isAddingAccount = false
-        statusMessage = "已取消添加，恢复原账号"
-        let backup = backupBeforeAdd
-        backupBeforeAdd = nil
-        Task {
-            if let backup, await AntigravityKeychainVault.shared.readActiveAgyCredential() == nil {
-                _ = await AntigravityKeychainVault.shared.writeActiveAgyCredential(backup)
-            }
-        }
+        statusMessage = "已取消添加，原账号未受影响"
     }
 
     public func removeAccountFromVault(email: String) async {
@@ -247,12 +261,10 @@ public final class AntigravityVaultService {
         await AntigravityKeychainVault.shared.deleteVaultCredential(forEmail: key)
     }
 
-    private func restoreBackupIfNeeded() async {
-        defer { backupBeforeAdd = nil }
-        guard let backup = backupBeforeAdd else { return }
-        if await AntigravityKeychainVault.shared.readActiveAgyCredential() == nil {
-            _ = await AntigravityKeychainVault.shared.writeActiveAgyCredential(backup)
-        }
+    private func cleanupAddAccountTempHome() {
+        guard let tempHome = addAccountTempHome else { return }
+        addAccountTempHome = nil
+        try? FileManager.default.removeItem(at: tempHome)
     }
 
     // MARK: - Network Queries

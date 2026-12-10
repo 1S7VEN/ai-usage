@@ -82,7 +82,8 @@ enum AntigravityCLILoginHelper {
     static func launchTerminalLogin(
         configuredPath: String?,
         mode: LoginMode = .signIn,
-        terminalBundleId: String? = nil
+        terminalBundleId: String? = nil,
+        isolatedHomeURL: URL? = nil
     ) -> Bool {
         let resolved = resolveAgyPath(configuredPath: configuredPath)
         let scriptURL = FileManager.default.temporaryDirectory
@@ -105,16 +106,26 @@ enum AntigravityCLILoginHelper {
                 exec '\(escaped)'
                 """
             case .addAccount:
+                let execLine: String
+                let stepOneLine: String
+                if let isolatedHomeURL {
+                    let escapedHome = isolatedHomeURL.path.replacingOccurrences(of: "'", with: "'\"'\"'")
+                    stepOneLine = "  1. 已启用独立隔离环境，不会影响 VS Code / 本机当前登录账号"
+                    execLine = "HOME='\(escapedHome)' XDG_CONFIG_HOME='\(escapedHome)/.config' exec '\(escaped)'"
+                } else {
+                    stepOneLine = "  1. 请按 Enter 选 1. Google OAuth 登录新号"
+                    execLine = "exec '\(escaped)'"
+                }
                 body = """
                 #!/bin/bash
                 echo "================================================"
                 echo "  AI用量 · 添加 Antigravity 新账号到自动刷新池"
-                echo "  1. 已自动暂存原账号凭据（不会丢失）"
+                echo "\(stepOneLine)"
                 echo "  2. 请直接按 Enter 选 1. Google OAuth 登录新号"
                 echo "  3. 登录成功后按 Ctrl+C 关闭窗口，AI用量 会自动入池"
                 echo "================================================"
                 echo ""
-                exec '\(escaped)'
+                \(execLine)
                 """
             }
         } else {
