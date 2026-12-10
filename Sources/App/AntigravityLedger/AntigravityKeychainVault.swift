@@ -127,22 +127,36 @@ public actor AntigravityKeychainVault {
             return nil
         }
 
+        prepareIsolatedKeychain(in: tempHome)
+
+        let homeEnv = [
+            "HOME": tempHome.path,
+            "XDG_CONFIG_HOME": xdgConfigURL.path,
+        ]
         let exitCode = await runHeadlessCLI(
             path: agyPath,
             args: ["models"],
             timeoutSeconds: 25,
-            environmentOverrides: [
-                "HOME": tempHome.path,
-                "XDG_CONFIG_HOME": xdgConfigURL.path,
-            ]
+            environmentOverrides: homeEnv
         )
-        guard exitCode == 0,
-              let rawRenewed = try? String(contentsOf: tempTokenURL, encoding: .utf8) else {
+        guard exitCode == 0 else {
             return nil
         }
 
-        let renewed = rawRenewed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !renewed.isEmpty else {
+        let fileRenewed = (try? String(contentsOf: tempTokenURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let keychainFallback: String?
+        if let fileRenewed, !fileRenewed.isEmpty {
+            keychainFallback = fileRenewed
+        } else {
+            let (status, stdout, _) = runSecurity(
+                ["find-generic-password", "-s", Self.agyService, "-a", Self.agyAccount, "-w"],
+                environmentOverrides: ["HOME": tempHome.path]
+            )
+            let trimmed = stdout.trimmingCharacters(in: .newlines)
+            keychainFallback = (status == 0 && !trimmed.isEmpty) ? trimmed : nil
+        }
+        guard let renewed = keychainFallback, !renewed.isEmpty else {
             return nil
         }
 
@@ -154,6 +168,23 @@ public actor AntigravityKeychainVault {
 
         _ = saveVaultCredential(renewed, forEmail: email)
         return renewed
+    }
+
+    /// Creates and sets a disposable unlocked `login.keychain-db` inside an isolated
+    /// temporary `HOME` directory so `Security.framework` / `agy` never prompts with
+    /// "找不到用于储存 ... 的钥匙串" and never touches the user's real Keychain.
+    public func prepareIsolatedKeychain(in tempHome: URL) {
+        let fm = FileManager.default
+        let keychainsDir = tempHome.appendingPathComponent("Library/Keychains", isDirectory: true)
+        let prefsDir = tempHome.appendingPathComponent("Library/Preferences", isDirectory: true)
+        try? fm.createDirectory(at: keychainsDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? fm.createDirectory(at: prefsDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+
+        let kcPath = keychainsDir.appendingPathComponent("login.keychain-db", isDirectory: false).path
+        let env = ["HOME": tempHome.path]
+        _ = runSecurity(["create-keychain", "-p", "aiusage", kcPath], environmentOverrides: env)
+        _ = runSecurity(["list-keychains", "-d", "user", "-s", kcPath], environmentOverrides: env)
+        _ = runSecurity(["default-keychain", "-d", "user", "-s", kcPath], environmentOverrides: env)
     }
 
     // MARK: - Low-level /usr/bin/security helpers
@@ -188,10 +219,21 @@ public actor AntigravityKeychainVault {
             .replacingOccurrences(of: "\"", with: "\\\"")
     }
 
-    private func runSecurity(_ arguments: [String], stdin: String? = nil) -> (status: Int32, stdout: String, stderr: String) {
+    private func runSecurity(
+        _ arguments: [String],
+        stdin: String? = nil,
+        environmentOverrides: [String: String] = [:]
+    ) -> (status: Int32, stdout: String, stderr: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         process.arguments = arguments
+        if !environmentOverrides.isEmpty {
+            var env = ProcessInfo.processInfo.environment
+            for (key, value) in environmentOverrides {
+                env[key] = value
+            }
+            process.environment = env
+        }
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()

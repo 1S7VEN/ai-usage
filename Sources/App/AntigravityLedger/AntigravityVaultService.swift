@@ -172,6 +172,7 @@ public final class AntigravityVaultService {
                 return
             }
             addAccountTempHome = tempHome
+            await vault.prepareIsolatedKeychain(in: tempHome)
 
             let launched = AntigravityCLILoginHelper.launchTerminalLogin(
                 configuredPath: configuredAgyPath,
