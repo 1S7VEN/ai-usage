@@ -11,12 +11,12 @@ extension LogFileFinder {
     /// one had read for 20 minutes took one to three minutes to list. As
     /// Foundation's does, the listing doesn't enter a linked folder, and a
     /// link to a file is left out.
-    static func listing(under root: URL) -> [Listed] {
+    static func listing(under root: URL, includeHidden: Bool = false) -> [Listed] {
         var files: [Listed] = []
         var folders: [(url: URL, relativePath: String)] = [(root, "")]
         while let folder = folders.popLast() {
             forEachEntry(in: folder.url) { name, attributes, reparseTag in
-                guard attributes & DWORD(FILE_ATTRIBUTE_HIDDEN) == 0 else { return }
+                guard includeHidden || (attributes & DWORD(FILE_ATTRIBUTE_HIDDEN) == 0) else { return }
                 let isLink = attributes & DWORD(FILE_ATTRIBUTE_REPARSE_POINT) != 0
                 let relativePath = folder.relativePath.isEmpty ? name : folder.relativePath + "/" + name
                 if attributes & DWORD(FILE_ATTRIBUTE_DIRECTORY) != 0 {

@@ -391,5 +391,63 @@
         }
       }
     }
-  ]
+  ],
+  "usageHistory": {
+    "records": {
+      "files": "~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl",
+      "format": "jsonLines",
+      "shapes": [
+        {
+          "where": { "path": "$.type", "equals": "PLANNER_RESPONSE" },
+          "at": "$.created_at",
+          "model": "$.model",
+          "tokens": {
+            "input": "$.input_tokens",
+            "output": "$.output_tokens",
+            "cacheRead": "$.cache_read_tokens"
+          }
+        },
+        {
+          "where": { "path": "$.type", "equals": "CHECKPOINT" },
+          "at": "$.created_at",
+          "tokens": {
+            "input": "$.input_tokens",
+            "output": "$.output_tokens",
+            "cacheRead": "$.cache_read_tokens"
+          }
+        }
+      ]
+    },
+    "sessionGap": 1800,
+    "otherApps": [
+      {
+        "label": "Antigravity CLI",
+        "records": {
+          "files": "~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl",
+          "format": "jsonLines",
+          "shapes": [
+            {
+              "where": { "path": "$.type", "equals": "PLANNER_RESPONSE" },
+              "at": "$.created_at",
+              "model": "$.model",
+              "tokens": {
+                "input": "$.input_tokens",
+                "output": "$.output_tokens",
+                "cacheRead": "$.cache_read_tokens"
+              }
+            },
+            {
+              "where": { "path": "$.type", "equals": "CHECKPOINT" },
+              "at": "$.created_at",
+              "tokens": {
+                "input": "$.input_tokens",
+                "output": "$.output_tokens",
+                "cacheRead": "$.cache_read_tokens"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
 }

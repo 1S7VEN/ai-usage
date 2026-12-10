@@ -5,11 +5,11 @@ extension LogFileFinder {
     /// Every visible file under `root`, at any depth, through Foundation's
     /// enumerator. A path is matched as it resolves, so a link that leads out
     /// of the folder is left out.
-    static func listing(under root: URL) -> [Listed] {
+    static func listing(under root: URL, includeHidden: Bool = false) -> [Listed] {
         guard let enumerator = FileManager.default.enumerator(
             at: root,
             includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
-            options: [.skipsHiddenFiles]
+            options: includeHidden ? [] : [.skipsHiddenFiles]
         ) else { return [] }
         let prefix = root.path.hasSuffix("/") ? root.path : root.path + "/"
         var files: [Listed] = []

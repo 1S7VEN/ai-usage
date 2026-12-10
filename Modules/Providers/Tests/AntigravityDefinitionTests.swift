@@ -130,6 +130,9 @@ struct AntigravityDefinitionTests {
         #expect(!provider.defaultAccount.isPaused)
         #expect(provider.plainDashboardURL?.absoluteString == "https://antigravity.google/")
         #expect(provider.accounts.form.isEmpty)
+        let definition = try ProviderFactory.builtIn("antigravity")
+        #expect(definition.usageHistory != nil)
+        #expect(definition.usageHistory?.otherApps?.map(\.label) == ["Antigravity CLI"])
     }
 
     // MARK: - The running app

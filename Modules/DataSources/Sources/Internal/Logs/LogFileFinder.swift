@@ -15,8 +15,9 @@ enum LogFileFinder {
             return isRecent(url, since: since) ? [url] : []
         }
         guard let matcher = try? NSRegularExpression(pattern: "^" + regex(rest) + "$") else { return [] }
+        let includeHidden = rest.split(separator: "/").contains { $0.hasPrefix(".") }
         let rootURL = URL(fileURLWithPath: root, isDirectory: true).resolvingSymlinksInPath()
-        let files = listing(under: rootURL).filter { file in
+        let files = listing(under: rootURL, includeHidden: includeHidden).filter { file in
             let relative = file.relativePath
             return matcher.firstMatch(in: relative, range: NSRange(relative.startIndex..., in: relative)) != nil
                 && isRecent(file.url, since: since)

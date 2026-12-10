@@ -318,5 +318,26 @@ struct UsageLogTests {
         #expect(log.calendar.timeZone == mac.zone)
         #expect(log.today == shanghai.startOfDay(for: now))
     }
+
+    @Test func `should read hidden folders only when the glob explicitly names a hidden segment`() async throws {
+        let hiddenURL = home.appendingPathComponent(".acme/sessions/run-1/.system_generated/logs/transcript.jsonl")
+        try FileManager.default.createDirectory(at: hiddenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try line(input: 400, output: 100, at: stamp()).write(to: hiddenURL, atomically: false, encoding: .utf8)
+
+        let implicitDays = await log().days(last: 1)
+        #expect(implicitDays[0].totalTokens == 0)
+
+        let explicitDef = UsageLog.Definition(
+            records: UsageLog.Records(
+                files: "~/.acme/sessions/*/.system_generated/logs/transcript.jsonl",
+                where: Match(path: "$.kind", equals: .string("reply")),
+                at: "$.at",
+                model: "$.reply.model",
+                tokens: UsageLog.Tokens(input: "$.reply.usage.in", output: "$.reply.usage.out")
+            )
+        )
+        let explicitDays = await log(explicitDef).days(last: 1)
+        #expect(explicitDays[0].totalTokens == 500)
+    }
 }
 
