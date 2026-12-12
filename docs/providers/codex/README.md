@@ -14,6 +14,8 @@ Shows your OpenAI Codex rate-limit windows with reset countdowns: the 5-hour ses
 
 ## Multiple accounts
 
+The GPT popover’s **管理账号** shortcut opens this pane. After switching logins the last successfully observed quotas stay under **历史快照** until removed with the trash button. To keep an inactive account refreshing, add it separately.
+
 Use **Accounts → Add Account** in the provider settings to add another ChatGPT login: sign in with your browser, or choose a Codex folder that's already signed in. Accounts are told apart by their ChatGPT account, so two workspaces under one email are two accounts. Each can be named and pinned separately in the menu bar. See [multiple accounts](../../features/providers/multi-account/README.md) for setup and reconnect instructions.
 
 ## Data sources

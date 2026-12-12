@@ -105,6 +105,7 @@ struct ProviderAccountsCard: View {
 
     private func remove(_ account: Account) {
         provider.accounts.remove(account)
+        if account.providerId == "codex" { CodexHistory.shared.forget(login: account.id) }
         let settings = AppSettings.shared
         let remaining = settings.menuBarProviderIds.filter { $0 != account.id }
         settings.setMenuBarProviderIds(remaining.isEmpty ? [provider.id] : remaining)

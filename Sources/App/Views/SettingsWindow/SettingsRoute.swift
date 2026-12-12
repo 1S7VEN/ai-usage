@@ -7,6 +7,7 @@ import Observation
 final class SettingsRoute {
     static let shared = SettingsRoute()
 
+    var targetProvider: String?
     private(set) var requested: SettingsSection?
 
     func open(_ section: SettingsSection) {

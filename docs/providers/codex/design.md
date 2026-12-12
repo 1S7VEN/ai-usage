@@ -240,3 +240,11 @@ the name in `cli`
 A ChatGPT-bundled copy under `ChatGPT.app/Contents/Resources/codex-cli/` was
 reported in [#458](https://github.com/tddworks/ClaudeBar/pull/458), not yet
 confirmed in a shipping build; add it once it is.
+
+## GPT account shortcut
+
+Codex popover → Manage accounts (count) → existing Codex provider settings → Accounts → ProductTab → existing per-login usage cards.
+
+Keep the shortcut visible with one login or a failed refresh. Use the existing isolated sign-in and folder picker. Show separate quota windows and reset times after a distinct login is added. No automatic import, credential copying or change to the active CLI login.
+
+On successful refresh CodexHistory stores the latest email, plan, windows and capture time per login and email in a private local file. Inactive readings are explicitly historical. Managed logins refresh through the existing monitor. Removing a managed account clears its saved readings.

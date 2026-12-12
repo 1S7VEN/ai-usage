@@ -19,6 +19,15 @@ struct ProvidersPane: View {
     @State private var listOrder: [String] = []
 
     var body: some View {
+        Group { content }
+            .onChange(of: SettingsRoute.shared.targetProvider, initial: true) { _, target in
+                guard let target else { return }
+                selectedProviderId = target
+                SettingsRoute.shared.targetProvider = nil
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         if let productId = selectedProviderId,
            let tab = monitor.productTabs.first(where: { $0.id == productId }) {
             ProviderDetailView(monitor: monitor, tab: tab, provider: tab.page) {

@@ -179,6 +179,10 @@ struct ClaudeBarApp: App {
         self.newSessions = newSessions
         // *In use* follows every refresh: Switch when low, or a login worth moving to.
         monitor.onRefreshed { refreshed in await newSessions.review(refreshed) }
+        monitor.onRefreshed { login in
+            guard login.providerId == "codex", let snapshot = login.snapshot else { return }
+            CodexHistory.shared.record(snapshot, login: login.id, fallback: login.email)
+        }
         // *Webhooks*: kept in settings.json, each URL a destination's secret.
         let webhooks = Webhooks(settings: settingsRepository, secrets: settingsRepository.destinationSecrets,
                                 sender: Alerting.makeWebhookSender())

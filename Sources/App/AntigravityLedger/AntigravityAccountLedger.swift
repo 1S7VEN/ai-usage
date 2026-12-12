@@ -266,3 +266,82 @@ public final class AntigravityAccountLedger {
         }
     }
 }
+
+/// Last successful readings only. Authentication stays with Codex.
+@MainActor @Observable
+final class CodexHistory {
+    struct Reading: Codable, Identifiable {
+        struct Window: Codable {
+            let label: String
+            let remaining: Double
+            let reset: Date?
+        }
+        let id: String
+        let login: String
+        let email: String
+        let plan: String?
+        let date: Date
+        let windows: [Window]
+    }
+
+    static let shared = CodexHistory()
+    private(set) var entries: [Reading] = []
+    private(set) var storageError = false
+    private let file: URL
+
+    init(file: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".claudebar/codex-history.json")) {
+        self.file = file
+        if FileManager.default.fileExists(atPath: file.path) {
+            do { entries = try JSONDecoder().decode([Reading].self, from: Data(contentsOf: file)) }
+            catch { storageError = true }
+        }
+    }
+
+    func record(_ snapshot: UsageSnapshot, login: String, fallback: String?) {
+        guard let email = (snapshot.accountEmail ?? fallback)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !email.isEmpty else { return }
+        let id = login + "|" + email.lowercased()
+        let windows = snapshot.quotas.compactMap { quota -> Reading.Window? in
+            guard let remaining = quota.percentLeft, remaining.isFinite else { return nil }
+            let label: String
+            switch quota.quotaType {
+            case .session: label = "5 小时"
+            case .weekly: label = "每周"
+            default: return nil
+            }
+            return .init(label: label, remaining: remaining, reset: quota.resetsAt)
+        }
+        guard !windows.isEmpty,
+              !entries.contains(where: { $0.id == id && $0.date >= snapshot.capturedAt }) else { return }
+        entries.removeAll { $0.id == id }
+        entries.insert(.init(id: id, login: login, email: email, plan: snapshot.accountTier?.displayName,
+                             date: snapshot.capturedAt, windows: windows), at: 0)
+        save()
+    }
+
+    func remove(id: String) {
+        entries.removeAll { $0.id == id }
+        save()
+    }
+
+    func forget(login: String) {
+        entries.removeAll { $0.login == login }
+        save()
+    }
+
+    private func save() {
+        do {
+            let data = try JSONEncoder().encode(entries)
+            let temp = file.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: temp) }
+            guard FileManager.default.createFile(atPath: temp.path, contents: nil,
+                                                attributes: [.posixPermissions: 0o600]) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try data.write(to: temp)
+            if rename(temp.path, file.path) != 0 { throw CocoaError(.fileWriteUnknown) }
+            storageError = false
+        } catch { storageError = true }
+    }
+}

@@ -735,6 +735,81 @@ struct MenuContentView: View {
     /// The selected product's own page: its logins, or its one login's card.
     @ViewBuilder
     private var productPage: some View {
+        if let tab = monitor.selectedTab, tab.id == "codex" {
+            codexAccounts(tab)
+        }
+        productDetails
+    }
+
+    @State private var pendingRemoval: String?
+
+    private func codexAccounts(_ tab: ProductTab) -> some View {
+        let history = CodexHistory.shared
+        let saved = history.entries.filter { entry in
+            !tab.logins.contains { login in
+                (login.id == entry.login || entry.login == "codex") && login.snapshot != nil
+                    && login.accountEmail?.lowercased() == entry.email.lowercased()
+                    && login.lastError == nil && !login.isPaused
+            }
+        }
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("GPT 账号").font(.headline)
+                Spacer()
+                Button {
+                    SettingsRoute.shared.targetProvider = "codex"
+                    SettingsRoute.shared.open(.providers)
+                    openWindow(id: "settings")
+                    NSApp.activate(ignoringOtherApps: true)
+                } label: { Label("管理账号（" + String(tab.logins.count) + "）", systemImage: "person.badge.plus") }
+                .controlSize(.small)
+            }
+            if history.storageError { Text("历史用量读写失败").foregroundStyle(.orange) }
+            if !saved.isEmpty {
+                Text("历史快照 · 非实时").font(.caption).foregroundStyle(.secondary)
+                ForEach(saved) { entry in
+                    let login = tab.logins.first { $0.id == entry.login }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(settings.shown(entry.email)).lineLimit(1).truncationMode(.middle)
+                            if let plan = entry.plan { Text(plan).foregroundStyle(.secondary) }
+                            Spacer()
+                            Button { pendingRemoval = entry.id } label: { Image(systemName: "trash") }
+                                .buttonStyle(.plain).help("删除这条历史快照")
+                        }
+                        ForEach(entry.windows.indices, id: \.self) { index in
+                            let item = entry.windows[index]
+                            HStack {
+                                Text(item.label + " 剩余 " + String(format: "%.0f%%", item.remaining))
+                                Spacer()
+                                if let reset = item.reset {
+                                    Text(reset.formatted(.dateTime.month().day().hour().minute()) + " 重置")
+                                }
+                            }.monospacedDigit()
+                        }
+                        Text("更新于 " + entry.date.formatted(date: .abbreviated, time: .shortened))
+                            .foregroundStyle(.secondary)
+                        if login?.isPaused == true { Text("已暂停") }
+                        else if let error = login?.lastError as? UsageError, case .authenticationRequired = error {
+                            Text("需要重新登录").foregroundStyle(.orange)
+                        } else if login?.accountEmail?.lowercased() != entry.email.lowercased() {
+                            Text("通过管理账号添加独立登录后可持续刷新").foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.caption).padding(9).background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+                }
+            }
+        }
+        .alert("删除这条历史快照？", isPresented: Binding(get: { pendingRemoval != nil },
+            set: { if !$0 { pendingRemoval = nil } }), presenting: pendingRemoval) { id in
+            Button("删除", role: .destructive) {
+                history.remove(id: id)
+            }
+            Button("取消", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder private var productDetails: some View {
         if let tab = monitor.selectedTab, tab.showsAccountPages {
             accountsContent(tab)
         } else if let provider = selectedLogin, let snapshot = monitor.usage(of: provider) {
