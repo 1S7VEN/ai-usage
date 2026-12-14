@@ -92,10 +92,39 @@ enum AntigravityCLILoginHelper {
         let body: String
         if let resolved {
             let escaped = resolved.replacingOccurrences(of: "'", with: "'\"'\"'")
+            let prelude = #"""
+            printf '\e[8;36;110t' 2>/dev/null || true
+            if [ -z "${HTTPS_PROXY:-}${https_proxy:-}${ALL_PROXY:-}" ] && command -v scutil >/dev/null 2>&1; then
+              _proxy_info=$(scutil --proxy 2>/dev/null)
+              if printf '%s\n' "$_proxy_info" | grep -q 'HTTPSEnable : 1'; then
+                _host=$(printf '%s\n' "$_proxy_info" | awk '/HTTPSProxy :/{print $3; exit}')
+                _port=$(printf '%s\n' "$_proxy_info" | awk '/HTTPSPort :/{print $3; exit}')
+                if [ -n "$_host" ] && [ -n "$_port" ]; then
+                  export HTTPS_PROXY="http://${_host}:${_port}" https_proxy="http://${_host}:${_port}"
+                fi
+              fi
+              if printf '%s\n' "$_proxy_info" | grep -q 'HTTPEnable : 1'; then
+                _host=$(printf '%s\n' "$_proxy_info" | awk '/HTTPProxy :/{print $3; exit}')
+                _port=$(printf '%s\n' "$_proxy_info" | awk '/HTTPPort :/{print $3; exit}')
+                if [ -n "$_host" ] && [ -n "$_port" ]; then
+                  export HTTP_PROXY="http://${_host}:${_port}" http_proxy="http://${_host}:${_port}"
+                  export HTTPS_PROXY="${HTTPS_PROXY:-http://${_host}:${_port}}" https_proxy="${https_proxy:-http://${_host}:${_port}}"
+                fi
+              fi
+              if [ -z "${HTTPS_PROXY:-}" ] && printf '%s\n' "$_proxy_info" | grep -q 'SOCKSEnable : 1'; then
+                _host=$(printf '%s\n' "$_proxy_info" | awk '/SOCKSProxy :/{print $3; exit}')
+                _port=$(printf '%s\n' "$_proxy_info" | awk '/SOCKSPort :/{print $3; exit}')
+                if [ -n "$_host" ] && [ -n "$_port" ]; then
+                  export ALL_PROXY="socks5h://${_host}:${_port}" all_proxy="socks5h://${_host}:${_port}"
+                fi
+              fi
+            fi
+            """#
             switch mode {
             case .signIn:
                 body = """
                 #!/bin/bash
+                \(prelude)
                 echo "================================================"
                 echo "  AI用量 · Antigravity (agy) 登录向导"
                 echo "  1. 请在自动弹出的浏览器窗口中登录目标 Google 账号"
@@ -118,6 +147,7 @@ enum AntigravityCLILoginHelper {
                 }
                 body = """
                 #!/bin/bash
+                \(prelude)
                 echo "================================================"
                 echo "  AI用量 · 添加 Antigravity 新账号到自动刷新池"
                 echo "\(stepOneLine)"

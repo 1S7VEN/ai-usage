@@ -1,3 +1,4 @@
+import CFNetwork
 import Foundation
 
 /// Serializes access to macOS Keychain for the single `agy` CLI slot
@@ -282,6 +283,44 @@ public actor AntigravityKeychainVault {
         }
     }
 
+    private func systemProxyEnvironment() -> [String: String] {
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
+            return [:]
+        }
+        var env: [String: String] = [:]
+
+        if (settings[kCFNetworkProxiesHTTPSEnable as String] as? NSNumber)?.intValue == 1,
+           let host = settings[kCFNetworkProxiesHTTPSProxy as String] as? String, !host.isEmpty,
+           let port = (settings[kCFNetworkProxiesHTTPSPort as String] as? NSNumber)?.intValue {
+            let url = "http://\(host):\(port)"
+            env["HTTPS_PROXY"] = url
+            env["https_proxy"] = url
+        }
+
+        if (settings[kCFNetworkProxiesHTTPEnable as String] as? NSNumber)?.intValue == 1,
+           let host = settings[kCFNetworkProxiesHTTPProxy as String] as? String, !host.isEmpty,
+           let port = (settings[kCFNetworkProxiesHTTPPort as String] as? NSNumber)?.intValue {
+            let url = "http://\(host):\(port)"
+            env["HTTP_PROXY"] = url
+            env["http_proxy"] = url
+            if env["HTTPS_PROXY"] == nil {
+                env["HTTPS_PROXY"] = url
+                env["https_proxy"] = url
+            }
+        }
+
+        if env["HTTPS_PROXY"] == nil,
+           (settings[kCFNetworkProxiesSOCKSEnable as String] as? NSNumber)?.intValue == 1,
+           let host = settings[kCFNetworkProxiesSOCKSProxy as String] as? String, !host.isEmpty,
+           let port = (settings[kCFNetworkProxiesSOCKSPort as String] as? NSNumber)?.intValue {
+            let url = "socks5h://\(host):\(port)"
+            env["ALL_PROXY"] = url
+            env["all_proxy"] = url
+        }
+
+        return env
+    }
+
     private func runHeadlessCLI(
         path: String,
         args: [String],
@@ -292,13 +331,18 @@ public actor AntigravityKeychainVault {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: path)
             process.arguments = args
-            if !environmentOverrides.isEmpty {
-                var env = ProcessInfo.processInfo.environment
-                for (key, value) in environmentOverrides {
+            var env = ProcessInfo.processInfo.environment
+            let existingProxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]
+            let hasExplicitProxy = existingProxyKeys.contains { !(env[$0]?.isEmpty ?? true) }
+            if !hasExplicitProxy {
+                for (key, value) in systemProxyEnvironment() {
                     env[key] = value
                 }
-                process.environment = env
             }
+            for (key, value) in environmentOverrides {
+                env[key] = value
+            }
+            process.environment = env
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
             process.standardInput = FileHandle.nullDevice
