@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Quotas
 import Providers
@@ -16,6 +17,7 @@ struct AntigravityLedgerSectionView: View {
     @State private var selectedTerminalId: String = AntigravityCLILoginHelper.preferredTerminal?.id ?? "com.apple.Terminal"
     @State private var editingEmail: String?
     @State private var draftNickname = ""
+    @State private var authCodeInput = ""
 
     private static let palette: [Color] = [.purple, .orange, .teal, .pink, .blue, .green]
 
@@ -23,6 +25,9 @@ struct AntigravityLedgerSectionView: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = context.date
             VStack(alignment: .leading, spacing: 6) {
+                if vault.isAddingAccount {
+                    addAccountInlineCard
+                }
                 if ledger.entries.count == 1, let only = ledger.entries.first {
                     singleEntryHint(only: only)
                 } else if ledger.entries.count >= 2 {
@@ -36,9 +41,105 @@ struct AntigravityLedgerSectionView: View {
                 }
             }
         }
+        .onChange(of: vault.isAddingAccount) { _, active in
+            if !active {
+                authCodeInput = ""
+            }
+        }
         .task {
             await vault.syncVaultedFlags()
         }
+    }
+
+    private var addAccountInlineCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "key.fill")
+                    .popoverFont(10, weight: .semibold)
+                    .foregroundStyle(theme.accentPrimary)
+                Text("添加 Antigravity 新账号（已隔离）")
+                    .popoverFont(10, weight: .bold)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if vault.pendingAuthURL != nil {
+                    Button("打开网页") {
+                        vault.openPendingAuthURL()
+                    }
+                    .popoverFont(9, weight: .semibold)
+                    .foregroundStyle(theme.accentPrimary)
+                    .buttonStyle(.plain)
+                }
+                if vault.addAccountError != nil, let onAddAccount {
+                    Button("重试") {
+                        authCodeInput = ""
+                        onAddAccount()
+                    }
+                    .popoverFont(9, weight: .semibold)
+                    .foregroundStyle(theme.statusWarning)
+                    .buttonStyle(.plain)
+                }
+                Button("取消") {
+                    if let onCancelAddAccount {
+                        onCancelAddAccount()
+                    } else {
+                        vault.cancelAddAccountFlow()
+                    }
+                }
+                .popoverFont(9, weight: .semibold)
+                .foregroundStyle(theme.textTertiary)
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 6) {
+                TextField("粘贴网页复制的授权码…", text: $authCodeInput)
+                    .textFieldStyle(.roundedBorder)
+                    .font(theme.font(size: 11))
+                    .onSubmit {
+                        submitAuthCode()
+                    }
+
+                Button(action: submitAuthCode) {
+                    Text(vault.isSubmittingAuthCode ? "验证中…" : "粘贴并提交")
+                        .popoverFont(10, weight: .semibold)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(theme.accentPrimary))
+                }
+                .buttonStyle(.plain)
+                .disabled(vault.isSubmittingAuthCode)
+            }
+
+            if let error = vault.addAccountError, !error.isEmpty {
+                Text(error)
+                    .popoverFont(9, weight: .medium)
+                    .foregroundStyle(theme.statusCritical)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: theme.cardCornerRadius)
+                .fill(theme.cardGradient)
+                .themeShadow(theme)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: theme.cardCornerRadius)
+                .stroke(theme.accentPrimary.opacity(0.45), lineWidth: theme.cardBorderWidth)
+        )
+    }
+
+    private func submitAuthCode() {
+        let trimmed = authCodeInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty,
+           let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !clip.isEmpty {
+            authCodeInput = clip
+            vault.submitAddAccountAuthCode(clip)
+            return
+        }
+        vault.submitAddAccountAuthCode(trimmed)
     }
 
     private func singleEntryHint(only: AntigravityLedgerEntry) -> some View {
@@ -178,7 +279,7 @@ struct AntigravityLedgerSectionView: View {
                     .background(Capsule().fill(theme.accentPrimary.opacity(0.16)))
                 }
                 .buttonStyle(.plain)
-                .help("自动暂存原号并打开终端登录新账号（无需手动 /logout）")
+                .help("在应用内直接授权并粘贴验证码绑定新号（无需打开终端，不影响 VS Code）")
             }
         }
     }

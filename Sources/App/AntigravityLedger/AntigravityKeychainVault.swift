@@ -283,7 +283,7 @@ public actor AntigravityKeychainVault {
         }
     }
 
-    private func systemProxyEnvironment() -> [String: String] {
+    public nonisolated static func systemProxyEnvironment() -> [String: String] {
         guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
             return [:]
         }
@@ -335,7 +335,7 @@ public actor AntigravityKeychainVault {
             let existingProxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]
             let hasExplicitProxy = existingProxyKeys.contains { !(env[$0]?.isEmpty ?? true) }
             if !hasExplicitProxy {
-                for (key, value) in systemProxyEnvironment() {
+                for (key, value) in Self.systemProxyEnvironment() {
                     env[key] = value
                 }
             }

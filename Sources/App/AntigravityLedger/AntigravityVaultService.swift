@@ -1,3 +1,4 @@
+import AppKit
 import Diagnostics
 import Foundation
 import Observation
@@ -13,10 +14,14 @@ public final class AntigravityVaultService {
     public private(set) var vaultedEmails: Set<String> = []
     public private(set) var isRefreshingAll = false
     public private(set) var isAddingAccount = false
+    public private(set) var pendingAuthURL: URL?
+    public private(set) var addAccountError: String?
+    public private(set) var isSubmittingAuthCode = false
     public private(set) var statusMessage: String?
 
     @ObservationIgnored private var addAccountTask: Task<Void, Never>?
     @ObservationIgnored private var addAccountTempHome: URL?
+    @ObservationIgnored private var ptyAuthSession: AntigravityPTYAuthSession?
 
     private nonisolated static let hubUserAgent = "antigravity/hub/2.38.0 darwin/arm64"
     private nonisolated static let loadCodeAssistURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist")!
@@ -133,15 +138,25 @@ public final class AntigravityVaultService {
         }
     }
 
-    /// Launches an interactive `agy` login inside an isolated temporary HOME
-    /// so adding another account never overwrites VS Code or the active global CLI session.
+    /// Runs `agy` in an isolated headless PTY (with disposable keychain & system proxy),
+    /// captures the OAuth login URL for in-app paste submission, and binds the new account
+    /// permanently without touching VS Code or spawning a terminal window.
     public func startAddAccountFlow(configuredAgyPath: String?, onCaptured: @escaping @MainActor () async -> Void) {
         addAccountTask?.cancel()
-        cleanupAddAccountTempHome()
+        cleanupAddAccountSession()
         isAddingAccount = true
-        statusMessage = "正在准备独立隔离登录环境…"
+        pendingAuthURL = nil
+        addAccountError = nil
+        isSubmittingAuthCode = false
+        statusMessage = "正在后台准备隔离授权…"
 
         addAccountTask = Task {
+            guard let agyPath = AntigravityCLILoginHelper.resolveAgyPath(configuredPath: configuredAgyPath) else {
+                isAddingAccount = false
+                statusMessage = "未找到 agy CLI，请先安装 ~/.local/bin/agy"
+                return
+            }
+
             let fm = FileManager.default
             let vault = AntigravityKeychainVault.shared
 
@@ -174,28 +189,44 @@ public final class AntigravityVaultService {
             addAccountTempHome = tempHome
             await vault.prepareIsolatedKeychain(in: tempHome)
 
-            let launched = AntigravityCLILoginHelper.launchTerminalLogin(
-                configuredPath: configuredAgyPath,
-                mode: .addAccount,
-                isolatedHomeURL: tempHome
-            )
+            let session = AntigravityPTYAuthSession()
+            session.onAuthURL = { [weak self] url in
+                Task { @MainActor [weak self] in
+                    guard let self, self.isAddingAccount else { return }
+                    self.pendingAuthURL = url
+                    if !self.isSubmittingAuthCode && self.addAccountError == nil {
+                        self.statusMessage = "浏览器已打开：授权后点「Copy to clipboard」，再点下方「粘贴并提交」"
+                    }
+                }
+            }
+            session.onError = { [weak self] msg in
+                Task { @MainActor [weak self] in
+                    guard let self, self.isAddingAccount else { return }
+                    self.isSubmittingAuthCode = false
+                    self.addAccountError = msg
+                    self.statusMessage = "授权失败，请重试"
+                }
+            }
+            self.ptyAuthSession = session
+
+            let launched = session.start(agyPath: agyPath, isolatedHomeURL: tempHome)
             guard launched else {
-                cleanupAddAccountTempHome()
+                cleanupAddAccountSession()
                 isAddingAccount = false
-                statusMessage = "无法打开终端，原账号未受影响"
+                statusMessage = "无法启动后台授权进程，原账号未受影响"
                 return
             }
 
-            statusMessage = "请在终端按 Enter 选 Google OAuth 登录新号（不影响 VS Code）"
+            statusMessage = "正在打开 Google 授权页…"
             let tokenFileURL = tempHome
                 .appendingPathComponent(".gemini", isDirectory: true)
                 .appendingPathComponent("antigravity-cli", isDirectory: true)
                 .appendingPathComponent("antigravity-oauth-token", isDirectory: false)
 
-            for _ in 0..<90 {
-                try? await Task.sleep(for: .seconds(2))
+            for _ in 0..<300 {
+                try? await Task.sleep(for: .seconds(1))
                 if Task.isCancelled {
-                    cleanupAddAccountTempHome()
+                    cleanupAddAccountSession()
                     isAddingAccount = false
                     return
                 }
@@ -235,23 +266,44 @@ public final class AntigravityVaultService {
                     )
                 }
 
-                cleanupAddAccountTempHome()
+                cleanupAddAccountSession()
                 isAddingAccount = false
                 statusMessage = "已绑定 \(email)，以后全自动刷新"
                 await onCaptured()
                 return
             }
 
-            cleanupAddAccountTempHome()
+            cleanupAddAccountSession()
             isAddingAccount = false
             statusMessage = "添加账号超时，原账号未受影响"
         }
     }
 
+    public func submitAddAccountAuthCode(_ rawCode: String) {
+        let trimmed = rawCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            addAccountError = "请先粘贴浏览器里复制的授权码"
+            return
+        }
+        guard isAddingAccount, let session = ptyAuthSession else {
+            addAccountError = "当前授权会话已结束，请重新点击「添加账号」"
+            return
+        }
+        addAccountError = nil
+        isSubmittingAuthCode = true
+        statusMessage = "正在提交授权码并验证…"
+        session.submitCode(trimmed)
+    }
+
+    public func openPendingAuthURL() {
+        guard let url = pendingAuthURL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     public func cancelAddAccountFlow() {
         addAccountTask?.cancel()
         addAccountTask = nil
-        cleanupAddAccountTempHome()
+        cleanupAddAccountSession()
         isAddingAccount = false
         statusMessage = "已取消添加，原账号未受影响"
     }
@@ -262,10 +314,16 @@ public final class AntigravityVaultService {
         await AntigravityKeychainVault.shared.deleteVaultCredential(forEmail: key)
     }
 
-    private func cleanupAddAccountTempHome() {
-        guard let tempHome = addAccountTempHome else { return }
-        addAccountTempHome = nil
-        try? FileManager.default.removeItem(at: tempHome)
+    private func cleanupAddAccountSession() {
+        ptyAuthSession?.stop()
+        ptyAuthSession = nil
+        pendingAuthURL = nil
+        addAccountError = nil
+        isSubmittingAuthCode = false
+        if let tempHome = addAccountTempHome {
+            addAccountTempHome = nil
+            try? FileManager.default.removeItem(at: tempHome)
+        }
     }
 
     // MARK: - Network Queries

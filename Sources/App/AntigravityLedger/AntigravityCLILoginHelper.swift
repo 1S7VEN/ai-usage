@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 
 /// Resolves the `agy` CLI executable and launches an interactive login
@@ -190,5 +191,237 @@ enum AntigravityCLILoginHelper {
         } catch {
             return false
         }
+    }
+}
+
+/// Drives `agy` inside a headless isolated PTY so OAuth login can proceed via
+/// an in-app paste bar without spawning a visible terminal window.
+final class AntigravityPTYAuthSession: @unchecked Sendable {
+    var onAuthURL: (@Sendable (URL) -> Void)?
+    var onError: (@Sendable (String) -> Void)?
+
+    private let lock = NSLock()
+    private var process: Process?
+    private var masterFD: Int32 = -1
+    private var isStopped = false
+    private var sentSelectGoogle = false
+    private var emittedURL = false
+    private var emittedError = false
+    private var accumulatedCleanText = ""
+
+    private static let csiRegex = try? NSRegularExpression(pattern: #"\x1b\[[0-9;?]*[ -/]*[@-~]"#)
+    private static let oscRegex = try? NSRegularExpression(pattern: #"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"#)
+    private static let escRegex = try? NSRegularExpression(pattern: #"\x1b[@-_]"#)
+
+    func start(agyPath: String, isolatedHomeURL: URL) -> Bool {
+        stop()
+
+        var master: Int32 = -1
+        var slave: Int32 = -1
+        var winSize = winsize(ws_row: 40, ws_col: 200, ws_xpixel: 0, ws_ypixel: 0)
+        guard openpty(&master, &slave, nil, nil, &winSize) == 0, master >= 0, slave >= 0 else {
+            return false
+        }
+
+        let slaveHandle = FileHandle(fileDescriptor: slave, closeOnDealloc: false)
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: agyPath)
+        proc.arguments = []
+        proc.standardInput = slaveHandle
+        proc.standardOutput = slaveHandle
+        proc.standardError = slaveHandle
+
+        var env = ProcessInfo.processInfo.environment
+        let existingProxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]
+        let hasExplicitProxy = existingProxyKeys.contains { !(env[$0]?.isEmpty ?? true) }
+        if !hasExplicitProxy {
+            for (key, value) in AntigravityKeychainVault.systemProxyEnvironment() {
+                env[key] = value
+            }
+        }
+        env["HOME"] = isolatedHomeURL.path
+        env["XDG_CONFIG_HOME"] = isolatedHomeURL.appendingPathComponent(".config", isDirectory: true).path
+        env["TERM"] = "xterm-256color"
+        proc.environment = env
+
+        do {
+            try proc.run()
+        } catch {
+            Darwin.close(master)
+            Darwin.close(slave)
+            return false
+        }
+
+        Darwin.close(slave)
+
+        lock.lock()
+        self.process = proc
+        self.masterFD = master
+        self.isStopped = false
+        self.sentSelectGoogle = false
+        self.emittedURL = false
+        self.emittedError = false
+        self.accumulatedCleanText = ""
+        lock.unlock()
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.readLoop(fd: master)
+        }
+        return true
+    }
+
+    func submitCode(_ rawCode: String) {
+        let trimmed = rawCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        lock.lock()
+        let fd = isStopped ? -1 : masterFD
+        lock.unlock()
+        guard fd >= 0 else { return }
+
+        Self.writeAll(trimmed, to: fd)
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+            guard let self else { return }
+            self.lock.lock()
+            let stillOpen = !self.isStopped && self.masterFD == fd
+            self.lock.unlock()
+            if stillOpen {
+                Self.writeAll("\r", to: fd)
+            }
+        }
+    }
+
+    func stop() {
+        lock.lock()
+        isStopped = true
+        let fd = masterFD
+        masterFD = -1
+        let proc = process
+        process = nil
+        lock.unlock()
+
+        if let proc, proc.isRunning {
+            proc.terminate()
+        }
+        if fd >= 0 {
+            Darwin.close(fd)
+        }
+    }
+
+    deinit {
+        stop()
+    }
+
+    private func readLoop(fd: Int32) {
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = Darwin.read(fd, &buffer, buffer.count)
+            if count <= 0 {
+                break
+            }
+            let chunk = String(decoding: buffer[..<count], as: UTF8.self)
+            handleOutputChunk(chunk, fd: fd)
+        }
+    }
+
+    private func handleOutputChunk(_ chunk: String, fd: Int32) {
+        let cleaned = Self.stripANSI(chunk)
+        guard !cleaned.isEmpty else { return }
+
+        var shouldSelectGoogle = false
+        var parsedURL: URL?
+        var parsedError: String?
+
+        lock.lock()
+        guard !isStopped, masterFD == fd else {
+            lock.unlock()
+            return
+        }
+        accumulatedCleanText += cleaned
+        if accumulatedCleanText.count > 24_000 {
+            accumulatedCleanText = String(accumulatedCleanText.suffix(16_000))
+        }
+        let fullText = accumulatedCleanText
+
+        if !sentSelectGoogle,
+           fullText.contains("Continue with Google") || fullText.contains("Select login method") {
+            sentSelectGoogle = true
+            shouldSelectGoogle = true
+        }
+
+        if !emittedURL, let url = Self.extractOAuthURL(from: fullText) {
+            emittedURL = true
+            parsedURL = url
+        }
+
+        if !emittedError, let errorText = Self.extractErrorMessage(from: fullText) {
+            emittedError = true
+            parsedError = errorText
+        }
+        lock.unlock()
+
+        if shouldSelectGoogle {
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(120)) { [weak self] in
+                guard let self else { return }
+                self.lock.lock()
+                let stillOpen = !self.isStopped && self.masterFD == fd
+                self.lock.unlock()
+                if stillOpen {
+                    Self.writeAll("\r", to: fd)
+                }
+            }
+        }
+
+        if let parsedURL {
+            onAuthURL?(parsedURL)
+        }
+        if let parsedError {
+            onError?(parsedError)
+        }
+    }
+
+    private static func writeAll(_ string: String, to fd: Int32) {
+        let bytes = Array(string.utf8)
+        bytes.withUnsafeBytes { rawBuffer in
+            guard let base = rawBuffer.baseAddress else { return }
+            var offset = 0
+            while offset < bytes.count {
+                let written = Darwin.write(fd, base.advanced(by: offset), bytes.count - offset)
+                if written <= 0 { break }
+                offset += written
+            }
+        }
+    }
+
+    private static func stripANSI(_ input: String) -> String {
+        var text = input
+        for regex in [oscRegex, csiRegex, escRegex].compactMap({ $0 }) {
+            text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        }
+        return text
+    }
+
+    private static func extractOAuthURL(from text: String) -> URL? {
+        let prefix = "https://accounts.google.com/o/oauth2/auth?"
+        guard let startRange = text.range(of: prefix) else { return nil }
+        let tail = text[startRange.lowerBound...]
+        let endMarker = tail.range(of: "Copy and paste")
+            ?? tail.range(of: "Click here to authenticate")
+        guard let endRange = endMarker else { return nil }
+        let rawSegment = String(tail[..<endRange.lowerBound])
+        let compact = rawSegment.components(separatedBy: .whitespacesAndNewlines).joined()
+        return URL(string: compact)
+    }
+
+    private static func extractErrorMessage(from text: String) -> String? {
+        guard let startRange = text.range(of: "Got an error:") else { return nil }
+        let tail = text[startRange.upperBound...]
+        guard let endRange = tail.range(of: "Press any key") ?? tail.range(of: "\n\n") else { return nil }
+        let raw = String(tail[..<endRange.lowerBound])
+        let collapsed = raw
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return collapsed.isEmpty ? "授权失败，请重试" : collapsed
     }
 }
