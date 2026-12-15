@@ -10,6 +10,7 @@ public actor AntigravityKeychainVault {
 
     public static let agyService = "gemini"
     public static let agyAccount = "antigravity"
+    public static let agyUnifiedAccount = "antigravity-unified"
     public static let vaultService = "com.one7.ai-usage.antigravity-vault"
 
     public static var agyTokenFileURL: URL {
@@ -118,17 +119,31 @@ public actor AntigravityKeychainVault {
             try? fm.removeItem(at: tempHome)
         }
 
+        let isUnified = (Self.decodeGoKeyringPayload(targetBlob)?["unified"] as? Bool) == true
+        let kcPath = tempHome.appendingPathComponent("Library/Keychains/login.keychain-db", isDirectory: false).path
+
         do {
             try fm.createDirectory(at: cliDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try fm.createDirectory(at: xdgConfigURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let jsonContent = Self.unwrapToJSONString(targetBlob) ?? targetBlob
-            try jsonContent.write(to: tempTokenURL, atomically: true, encoding: .utf8)
-            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tempTokenURL.path)
+            if !isUnified {
+                let jsonContent = Self.unwrapToJSONString(targetBlob) ?? targetBlob
+                try jsonContent.write(to: tempTokenURL, atomically: true, encoding: .utf8)
+                try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tempTokenURL.path)
+            }
         } catch {
             return nil
         }
 
         prepareIsolatedKeychain(in: tempHome)
+        if isUnified {
+            _ = writeGenericPassword(
+                targetBlob,
+                service: Self.agyService,
+                account: Self.agyUnifiedAccount,
+                keychainPath: kcPath,
+                environmentOverrides: ["HOME": tempHome.path]
+            )
+        }
 
         let homeEnv = [
             "HOME": tempHome.path,
@@ -144,20 +159,7 @@ public actor AntigravityKeychainVault {
             return nil
         }
 
-        let fileRenewed = (try? String(contentsOf: tempTokenURL, encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let keychainFallback: String?
-        if let fileRenewed, !fileRenewed.isEmpty {
-            keychainFallback = fileRenewed
-        } else {
-            let (status, stdout, _) = runSecurity(
-                ["find-generic-password", "-s", Self.agyService, "-a", Self.agyAccount, "-w"],
-                environmentOverrides: ["HOME": tempHome.path]
-            )
-            let trimmed = stdout.trimmingCharacters(in: .newlines)
-            keychainFallback = (status == 0 && !trimmed.isEmpty) ? trimmed : nil
-        }
-        guard let renewed = keychainFallback, !renewed.isEmpty else {
+        guard let renewed = readIsolatedCredential(in: tempHome), !renewed.isEmpty else {
             return nil
         }
 
@@ -169,6 +171,36 @@ public actor AntigravityKeychainVault {
 
         _ = saveVaultCredential(renewed, forEmail: email)
         return renewed
+    }
+
+    /// Reads the newly written OAuth credential from an isolated temporary `HOME`,
+    /// checking the CLI token file and both `gemini/antigravity` & `gemini/antigravity-unified`
+    /// items inside the isolated `login.keychain-db`.
+    public func readIsolatedCredential(in tempHome: URL) -> String? {
+        let tokenFileURL = tempHome
+            .appendingPathComponent(".gemini", isDirectory: true)
+            .appendingPathComponent("antigravity-cli", isDirectory: true)
+            .appendingPathComponent("antigravity-oauth-token", isDirectory: false)
+        if let fileData = try? String(contentsOf: tokenFileURL, encoding: .utf8) {
+            let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return trimmed
+            }
+        }
+
+        let kcPath = tempHome.appendingPathComponent("Library/Keychains/login.keychain-db", isDirectory: false).path
+        let env = ["HOME": tempHome.path]
+        for account in [Self.agyAccount, Self.agyUnifiedAccount] {
+            if let value = readGenericPassword(
+                service: Self.agyService,
+                account: account,
+                keychainPath: kcPath,
+                environmentOverrides: env
+            ) {
+                return value
+            }
+        }
+        return nil
     }
 
     /// Creates and sets a disposable unlocked `login.keychain-db` inside an isolated
@@ -190,8 +222,17 @@ public actor AntigravityKeychainVault {
 
     // MARK: - Low-level /usr/bin/security helpers
 
-    private func readGenericPassword(service: String, account: String) -> String? {
-        let (status, stdout, _) = runSecurity(["find-generic-password", "-s", service, "-a", account, "-w"])
+    private func readGenericPassword(
+        service: String,
+        account: String,
+        keychainPath: String? = nil,
+        environmentOverrides: [String: String] = [:]
+    ) -> String? {
+        var args = ["find-generic-password", "-s", service, "-a", account, "-w"]
+        if let keychainPath {
+            args.append(keychainPath)
+        }
+        let (status, stdout, _) = runSecurity(args, environmentOverrides: environmentOverrides)
         guard status == 0 else { return nil }
         let trimmed = stdout.trimmingCharacters(in: .newlines)
         return trimmed.isEmpty ? nil : trimmed
@@ -200,13 +241,16 @@ public actor AntigravityKeychainVault {
     private func writeGenericPassword(
         _ value: String,
         service: String,
-        account: String
+        account: String,
+        keychainPath: String? = nil,
+        environmentOverrides: [String: String] = [:]
     ) -> Bool {
         let hex = Data(value.utf8).map { String(format: "%02x", $0) }.joined()
         let escService = escapeInteractiveArg(service)
         let escAccount = escapeInteractiveArg(account)
-        let command = "add-generic-password -U -s \"\(escService)\" -a \"\(escAccount)\" -X \(hex)\n"
-        let (status, _, stderr) = runSecurity(["-i"], stdin: command)
+        let keychainArg = keychainPath.map { " \"\(escapeInteractiveArg($0))\"" } ?? ""
+        let command = "add-generic-password -U -s \"\(escService)\" -a \"\(escAccount)\" -X \(hex)\(keychainArg)\n"
+        let (status, _, stderr) = runSecurity(["-i"], stdin: command, environmentOverrides: environmentOverrides)
         return status == 0 && !stderr.contains("security:")
     }
 

@@ -218,10 +218,6 @@ public final class AntigravityVaultService {
             }
 
             statusMessage = "正在打开 Google 授权页…"
-            let tokenFileURL = tempHome
-                .appendingPathComponent(".gemini", isDirectory: true)
-                .appendingPathComponent("antigravity-cli", isDirectory: true)
-                .appendingPathComponent("antigravity-oauth-token", isDirectory: false)
 
             for _ in 0..<300 {
                 try? await Task.sleep(for: .seconds(1))
@@ -231,11 +227,7 @@ public final class AntigravityVaultService {
                     return
                 }
 
-                guard let rawContent = try? String(contentsOf: tokenFileURL, encoding: .utf8) else {
-                    continue
-                }
-                let raw = rawContent.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !raw.isEmpty,
+                guard let raw = await vault.readIsolatedCredential(in: tempHome),
                       let token = AntigravityKeychainVault.extractAccessToken(from: raw) else {
                     continue
                 }
