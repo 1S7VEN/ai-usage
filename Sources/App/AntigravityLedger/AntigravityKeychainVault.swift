@@ -365,6 +365,28 @@ public actor AntigravityKeychainVault {
         return env
     }
 
+    /// Ensures `env` inherits macOS System Proxy settings (when no proxy env var is already set)
+    /// and disables Go HTTP/2 + post-quantum ML-KEM ClientHello (`GODEBUG=http2client=0,tlsmlkem=0`)
+    /// so `agy` OAuth and renewal requests do not hit `EOF` over local proxy relays.
+    public nonisolated static func applyCLIProxyEnvironment(to env: inout [String: String]) {
+        let existingProxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]
+        let hasExplicitProxy = existingProxyKeys.contains { !(env[$0]?.isEmpty ?? true) }
+        if !hasExplicitProxy {
+            for (key, value) in systemProxyEnvironment() {
+                env[key] = value
+            }
+        }
+
+        var parts = (env["GODEBUG"] ?? "")
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        for flag in ["http2client=0", "tlsmlkem=0"] where !parts.contains(flag) {
+            parts.append(flag)
+        }
+        env["GODEBUG"] = parts.joined(separator: ",")
+    }
+
     private func runHeadlessCLI(
         path: String,
         args: [String],
@@ -376,13 +398,7 @@ public actor AntigravityKeychainVault {
             process.executableURL = URL(fileURLWithPath: path)
             process.arguments = args
             var env = ProcessInfo.processInfo.environment
-            let existingProxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]
-            let hasExplicitProxy = existingProxyKeys.contains { !(env[$0]?.isEmpty ?? true) }
-            if !hasExplicitProxy {
-                for (key, value) in Self.systemProxyEnvironment() {
-                    env[key] = value
-                }
-            }
+            Self.applyCLIProxyEnvironment(to: &env)
             for (key, value) in environmentOverrides {
                 env[key] = value
             }

@@ -232,13 +232,7 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
         proc.standardError = slaveHandle
 
         var env = ProcessInfo.processInfo.environment
-        let existingProxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]
-        let hasExplicitProxy = existingProxyKeys.contains { !(env[$0]?.isEmpty ?? true) }
-        if !hasExplicitProxy {
-            for (key, value) in AntigravityKeychainVault.systemProxyEnvironment() {
-                env[key] = value
-            }
-        }
+        AntigravityKeychainVault.applyCLIProxyEnvironment(to: &env)
         env["HOME"] = isolatedHomeURL.path
         env["XDG_CONFIG_HOME"] = isolatedHomeURL.appendingPathComponent(".config", isDirectory: true).path
         env["TERM"] = "xterm-256color"
