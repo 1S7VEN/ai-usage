@@ -94,4 +94,39 @@ struct AntigravityVaultParsingTests {
         #expect(byId["model:Claude 7d"]?.percentRemaining == 100)
         #expect(byId["model:Claude 7d"]?.resetsAt == nil)
     }
+
+    @Test
+    func `should detect unified credential and extract uppercased plan badge`() throws {
+        let unifiedJson = #"{"auth_method":"consumer","unified":true,"id_token_email":"one7ec@gmail.com","tier_display_name":"Google AI Pro","token":{"access_token":"ya29.u"}}"#
+        let encoded = "go-keyring-base64:" + Data(unifiedJson.utf8).base64EncodedString()
+        #expect(AntigravityKeychainVault.isUnifiedCredential(encoded) == true)
+        #expect(AntigravityKeychainVault.extractPlanBadge(from: encoded) == "GOOGLE AI PRO")
+
+        let legacyJson = #"{"auth_method":"personal","id_token_email":"legacy@gmail.com","token":{"access_token":"ya29.l"}}"#
+        #expect(AntigravityKeychainVault.isUnifiedCredential(legacyJson) == false)
+        #expect(AntigravityKeychainVault.extractPlanBadge(from: legacyJson) == nil)
+    }
+
+    @Test
+    func `should parse agy usage json envelope with leading lines and reject error status`() throws {
+        let cliOutput = """
+        Fetching account usage...
+        {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.2895297408103943,"reset_time":"2026-12-21T03:49:19Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0,"reset_time":"2026-12-15T13:55:19Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0,"reset_time":"2026-12-21T09:40:11Z"},{"id":"3p-5h","window":"5h","disabled":true,"remaining_fraction":0}]}]}}}
+        """
+        let quotas = AntigravityVaultService.parseQuotaSummary(Data(cliOutput.utf8))
+        #expect(quotas.count == 4)
+
+        let byId = Dictionary(uniqueKeysWithValues: quotas.map { ($0.id, $0) })
+        #expect(abs((byId["weekly"]?.percentRemaining ?? -1) - 28.95297408103943) < 0.001)
+        #expect(byId["weekly"]?.resetsAt != nil)
+        #expect(byId["session"]?.percentRemaining == 0)
+        #expect(byId["session"]?.resetsAt != nil)
+        #expect(byId["model:Claude 7d"]?.percentRemaining == 0)
+        #expect(byId["model:Claude 7d"]?.resetsAt != nil)
+        #expect(byId["model:Claude 5h"]?.percentRemaining == 0)
+        #expect(byId["model:Claude 5h"]?.resetsAt == nil)
+
+        let errOutput = Data(#"{"status":"ERROR","error":"Please sign in"}"#.utf8)
+        #expect(AntigravityVaultService.parseQuotaSummary(errOutput).isEmpty)
+    }
 }

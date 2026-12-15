@@ -1,5 +1,6 @@
 import CFNetwork
 import Foundation
+import Security
 
 /// Serializes access to macOS Keychain for the single `agy` CLI slot
 /// (`service: "gemini", account: "antigravity"`) and `AI用量`'s persistent
@@ -97,18 +98,64 @@ public actor AntigravityKeychainVault {
         return status == 0
     }
 
+    public func listVaultedEmails() -> [String] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.vaultService,
+            kSecReturnAttributes as String: true,
+            kSecReturnData as String: false,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let items = result as? [[String: Any]] else {
+            return []
+        }
+        var seen = Set<String>()
+        for item in items {
+            if let account = item[kSecAttrAccount as String] as? String {
+                let normalized = account.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if normalized.contains("@") {
+                    seen.insert(normalized)
+                }
+            }
+        }
+        return seen.sorted()
+    }
+
     /// Renews a vaulted account's OAuth credential inside an isolated temporary HOME
     /// directory (`HOME=<temp> agy models`), then saves the renewed credential back
     /// to the vault without ever touching the user's active global Antigravity login.
     public func renewVaultCredential(forEmail email: String, agyPath: String) async -> String? {
+        let result = await runIsolatedVaultCLI(forEmail: email, agyPath: agyPath, args: ["models"], captureOutput: false)
+        return result.exitCode == 0 ? result.renewedCredential : nil
+    }
+
+    /// Queries real quotas via `agy usage --json` inside an isolated temporary HOME
+    /// directory (with a seeded oauth token file and an empty disposable Keychain)
+    /// so unified OAuth credentials work without touching the user's active login.
+    public func fetchQuotaViaIsolatedCLI(forEmail email: String, agyPath: String) async -> Data? {
+        let result = await runIsolatedVaultCLI(forEmail: email, agyPath: agyPath, args: ["usage", "--json"], captureOutput: true)
+        guard result.exitCode == 0, !result.stdout.isEmpty else {
+            return nil
+        }
+        return result.stdout
+    }
+
+    private func runIsolatedVaultCLI(
+        forEmail email: String,
+        agyPath: String,
+        args: [String],
+        captureOutput: Bool
+    ) async -> (exitCode: Int32, stdout: Data, renewedCredential: String?) {
         let fm = FileManager.default
         guard let targetBlob = readVaultCredential(forEmail: email),
               fm.isExecutableFile(atPath: agyPath) else {
-            return nil
+            return (-1, Data(), nil)
         }
 
         let tempHome = fm.temporaryDirectory
-            .appendingPathComponent("ai-usage-agy-renew-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ai-usage-agy-cli-\(UUID().uuidString)", isDirectory: true)
         let cliDir = tempHome
             .appendingPathComponent(".gemini", isDirectory: true)
             .appendingPathComponent("antigravity-cli", isDirectory: true)
@@ -119,64 +166,77 @@ public actor AntigravityKeychainVault {
             try? fm.removeItem(at: tempHome)
         }
 
-        let isUnified = (Self.decodeGoKeyringPayload(targetBlob)?["unified"] as? Bool) == true
-        let kcPath = tempHome.appendingPathComponent("Library/Keychains/login.keychain-db", isDirectory: false).path
-
         do {
             try fm.createDirectory(at: cliDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try fm.createDirectory(at: xdgConfigURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            if !isUnified {
-                let jsonContent = Self.unwrapToJSONString(targetBlob) ?? targetBlob
-                try jsonContent.write(to: tempTokenURL, atomically: true, encoding: .utf8)
-                try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tempTokenURL.path)
-            }
+            let jsonContent = Self.unwrapToJSONString(targetBlob) ?? targetBlob
+            try jsonContent.write(to: tempTokenURL, atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tempTokenURL.path)
         } catch {
-            return nil
+            return (-1, Data(), nil)
         }
 
         prepareIsolatedKeychain(in: tempHome)
-        if isUnified {
-            _ = writeGenericPassword(
-                targetBlob,
-                service: Self.agyService,
-                account: Self.agyUnifiedAccount,
-                keychainPath: kcPath,
-                environmentOverrides: ["HOME": tempHome.path]
-            )
-        }
 
         let homeEnv = [
             "HOME": tempHome.path,
             "XDG_CONFIG_HOME": xdgConfigURL.path,
         ]
-        let exitCode = await runHeadlessCLI(
-            path: agyPath,
-            args: ["models"],
-            timeoutSeconds: 25,
-            environmentOverrides: homeEnv
-        )
-        guard exitCode == 0 else {
-            return nil
+        let cliResult: (exitCode: Int32, stdout: Data)
+        if captureOutput {
+            cliResult = await runHeadlessCLIWithOutput(
+                path: agyPath,
+                args: args,
+                timeoutSeconds: 25,
+                environmentOverrides: homeEnv
+            )
+        } else {
+            let code = await runHeadlessCLI(
+                path: agyPath,
+                args: args,
+                timeoutSeconds: 25,
+                environmentOverrides: homeEnv
+            )
+            cliResult = (code, Data())
+        }
+        guard cliResult.exitCode == 0 else {
+            return (cliResult.exitCode, cliResult.stdout, nil)
         }
 
         guard let renewed = readIsolatedCredential(in: tempHome), !renewed.isEmpty else {
-            return nil
+            return (cliResult.exitCode, cliResult.stdout, nil)
         }
 
-        // Verify the renewed blob didn't accidentally pick up someone else's email.
+        // Verify the credential didn't accidentally pick up someone else's email.
         if let renewedEmail = Self.extractEmail(from: renewed),
            renewedEmail.caseInsensitiveCompare(email) != .orderedSame {
-            return nil
+            return (cliResult.exitCode, cliResult.stdout, nil)
         }
 
-        _ = saveVaultCredential(renewed, forEmail: email)
-        return renewed
+        if let newToken = Self.extractAccessToken(from: renewed),
+           newToken != Self.extractAccessToken(from: targetBlob) {
+            _ = saveVaultCredential(renewed, forEmail: email)
+        }
+        return (cliResult.exitCode, cliResult.stdout, renewed)
     }
 
-    /// Reads the newly written OAuth credential from an isolated temporary `HOME`,
-    /// checking the CLI token file and both `gemini/antigravity` & `gemini/antigravity-unified`
-    /// items inside the isolated `login.keychain-db`.
+    /// Reads the OAuth credential from an isolated temporary `HOME`, checking both
+    /// `gemini/antigravity-unified` & `gemini/antigravity` in the isolated `login.keychain-db`
+    /// first, then falling back to the CLI token file.
     public func readIsolatedCredential(in tempHome: URL) -> String? {
+        let kcPath = tempHome.appendingPathComponent("Library/Keychains/login.keychain-db", isDirectory: false).path
+        let env = ["HOME": tempHome.path]
+        for account in [Self.agyUnifiedAccount, Self.agyAccount] {
+            if let value = readGenericPassword(
+                service: Self.agyService,
+                account: account,
+                keychainPath: kcPath,
+                environmentOverrides: env
+            ) {
+                return value
+            }
+        }
+
         let tokenFileURL = tempHome
             .appendingPathComponent(".gemini", isDirectory: true)
             .appendingPathComponent("antigravity-cli", isDirectory: true)
@@ -185,19 +245,6 @@ public actor AntigravityKeychainVault {
             let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 return trimmed
-            }
-        }
-
-        let kcPath = tempHome.appendingPathComponent("Library/Keychains/login.keychain-db", isDirectory: false).path
-        let env = ["HOME": tempHome.path]
-        for account in [Self.agyAccount, Self.agyUnifiedAccount] {
-            if let value = readGenericPassword(
-                service: Self.agyService,
-                account: account,
-                keychainPath: kcPath,
-                environmentOverrides: env
-            ) {
-                return value
             }
         }
         return nil
@@ -327,6 +374,24 @@ public actor AntigravityKeychainVault {
         }
     }
 
+    private final class LockedDataBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var data = Data()
+
+        func append(_ chunk: Data) {
+            guard !chunk.isEmpty else { return }
+            lock.lock()
+            data.append(chunk)
+            lock.unlock()
+        }
+
+        func snapshot() -> Data {
+            lock.lock()
+            defer { lock.unlock() }
+            return data
+        }
+    }
+
     public nonisolated static func systemProxyEnvironment() -> [String: String] {
         guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
             return [:]
@@ -393,6 +458,23 @@ public actor AntigravityKeychainVault {
         timeoutSeconds: Int,
         environmentOverrides: [String: String] = [:]
     ) async -> Int32 {
+        let result = await runHeadlessCLIWithOutput(
+            path: path,
+            args: args,
+            timeoutSeconds: timeoutSeconds,
+            environmentOverrides: environmentOverrides,
+            captureStdout: false
+        )
+        return result.exitCode
+    }
+
+    private func runHeadlessCLIWithOutput(
+        path: String,
+        args: [String],
+        timeoutSeconds: Int,
+        environmentOverrides: [String: String] = [:],
+        captureStdout: Bool = true
+    ) async -> (exitCode: Int32, stdout: Data) {
         await withCheckedContinuation { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: path)
@@ -403,25 +485,46 @@ public actor AntigravityKeychainVault {
                 env[key] = value
             }
             process.environment = env
-            process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
             process.standardInput = FileHandle.nullDevice
 
+            let stdoutPipe = captureStdout ? Pipe() : nil
+            let outputBox = LockedDataBox()
+            if let stdoutPipe {
+                process.standardOutput = stdoutPipe
+                stdoutPipe.fileHandleForReading.readabilityHandler = { handle in
+                    let chunk = handle.availableData
+                    if chunk.isEmpty {
+                        handle.readabilityHandler = nil
+                    } else {
+                        outputBox.append(chunk)
+                    }
+                }
+            } else {
+                process.standardOutput = FileHandle.nullDevice
+            }
+
             let once = OnceFlag()
-            let finish: @Sendable (Int32) -> Void = { code in
+            let finish: @Sendable (Int32, Data) -> Void = { code, data in
                 if once.consume() {
-                    continuation.resume(returning: code)
+                    continuation.resume(returning: (code, data))
                 }
             }
 
             process.terminationHandler = { proc in
-                finish(proc.terminationStatus)
+                if let handle = stdoutPipe?.fileHandleForReading {
+                    handle.readabilityHandler = nil
+                    let tail = handle.readDataToEndOfFile()
+                    outputBox.append(tail)
+                }
+                finish(proc.terminationStatus, outputBox.snapshot())
             }
 
             do {
                 try process.run()
             } catch {
-                finish(-1)
+                stdoutPipe?.fileHandleForReading.readabilityHandler = nil
+                finish(-1, Data())
                 return
             }
 
@@ -429,7 +532,8 @@ public actor AntigravityKeychainVault {
                 if process.isRunning {
                     process.terminate()
                 }
-                finish(-1)
+                stdoutPipe?.fileHandleForReading.readabilityHandler = nil
+                finish(-1, Data())
             }
         }
     }
@@ -458,6 +562,23 @@ public actor AntigravityKeychainVault {
             return nil
         }
         return obj
+    }
+
+    public nonisolated static func isUnifiedCredential(_ raw: String) -> Bool {
+        (decodeGoKeyringPayload(raw)?["unified"] as? Bool) == true
+    }
+
+    public nonisolated static func extractPlanBadge(from raw: String) -> String? {
+        guard let json = decodeGoKeyringPayload(raw) else { return nil }
+        for key in ["tier_display_name", "plan_name", "tier_name"] {
+            if let value = json[key] as? String {
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    return trimmed.uppercased()
+                }
+            }
+        }
+        return nil
     }
 
     public nonisolated static func extractAccessToken(from raw: String) -> String? {

@@ -45,6 +45,7 @@ final class StatusItemLabelDriver {
     private var lastLabelSelection: [String]?
     private var lastLedgerEmail: String?
     private var lastLedgerCapturedAt: Date?
+    private var lastVaultBackgroundRefreshAt: Date?
 
     /// Coalesces renders into actual button writes: at most one per
     /// `minimumWriteInterval`, plus the trailing flush. Everything the pixels
@@ -700,6 +701,18 @@ final class StatusItemLabelDriver {
         )
         loopSync = sync
         sync.start()
+        triggerVaultBackgroundRefreshIfNeeded(force: true)
+    }
+
+    private func triggerVaultBackgroundRefreshIfNeeded(force: Bool) {
+        let now = Date()
+        if !force, let last = lastVaultBackgroundRefreshAt, now.timeIntervalSince(last) < 120 {
+            return
+        }
+        lastVaultBackgroundRefreshAt = now
+        Task { @MainActor in
+            await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
+        }
     }
 
     private func currentRefreshLoopKey() -> RefreshLoopKey {
@@ -747,6 +760,7 @@ final class StatusItemLabelDriver {
             // is cheap and only repaints when the composed image actually changed.
             for await _ in stream {
                 self.labelSync?.renderNow()
+                self.triggerVaultBackgroundRefreshIfNeeded(force: false)
             }
         }
     }

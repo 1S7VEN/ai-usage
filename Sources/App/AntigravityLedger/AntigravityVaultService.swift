@@ -33,13 +33,14 @@ public final class AntigravityVaultService {
 
     // MARK: - Public API
 
-    /// Synchronizes which ledger accounts currently have a credential stored in Keychain Vault.
+    /// Synchronizes which ledger accounts currently have a credential stored in Keychain Vault,
+    /// also discovering vaulted accounts that are not yet present in `antigravity-ledger.json`.
     public func syncVaultedFlags() async {
-        let emails = AntigravityAccountLedger.shared.entries.map(\.email)
-        var present: Set<String> = []
-        for email in emails {
+        var present = Set(await AntigravityKeychainVault.shared.listVaultedEmails())
+        let emails = AntigravityAccountLedger.shared.entries.map { $0.email.lowercased() }
+        for email in emails where !present.contains(email) {
             if await AntigravityKeychainVault.shared.hasVaultCredential(forEmail: email) {
-                present.insert(email.lowercased())
+                present.insert(email)
             }
         }
         vaultedEmails = present
@@ -88,35 +89,36 @@ public final class AntigravityVaultService {
 
         await syncVaultedFlags()
 
-        let orderedEmails = AntigravityAccountLedger.shared.entries
-            .map { $0.email.lowercased() }
-            .filter { vaultedEmails.contains($0) }
+        var seen = Set<String>()
+        var orderedEmails: [String] = []
+        for entry in AntigravityAccountLedger.shared.entries {
+            let key = entry.email.lowercased()
+            if vaultedEmails.contains(key), seen.insert(key).inserted {
+                orderedEmails.append(key)
+            }
+        }
+        for key in vaultedEmails.sorted() where seen.insert(key).inserted {
+            orderedEmails.append(key)
+        }
         guard !orderedEmails.isEmpty else { return }
 
         let resolvedAgyPath = AntigravityCLILoginHelper.resolveAgyPath(configuredPath: configuredAgyPath)
         var updatedCount = 0
 
-        await withTaskGroup(of: (email: String, planBadge: String?, quotas: [AntigravityLedgerQuota])?.self) { group in
+        await withTaskGroup(of: (email: String, planBadge: String?, quotas: [AntigravityLedgerQuota], sourceLabel: String)?.self) { group in
             for email in orderedEmails {
                 group.addTask {
-                    guard let raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: email),
-                          var token = AntigravityKeychainVault.extractAccessToken(from: raw) else {
+                    guard let raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: email) else {
                         return nil
                     }
-
-                    var result = await Self.fetchAccountQuota(accessToken: token)
-                    if case .unauthorized = result, let agyPath = resolvedAgyPath {
-                        if let renewed = await AntigravityKeychainVault.shared.renewVaultCredential(forEmail: email, agyPath: agyPath),
-                           let newToken = AntigravityKeychainVault.extractAccessToken(from: renewed) {
-                            token = newToken
-                            result = await Self.fetchAccountQuota(accessToken: token)
-                        }
+                    guard let fetched = await Self.fetchQuotaForVaultedAccount(
+                        email: email,
+                        raw: raw,
+                        agyPath: resolvedAgyPath
+                    ) else {
+                        return nil
                     }
-
-                    if case .success(let planBadge, let quotas) = result, !quotas.isEmpty {
-                        return (email, planBadge, quotas)
-                    }
-                    return nil
+                    return (email, fetched.planBadge, fetched.quotas, fetched.sourceLabel)
                 }
             }
 
@@ -127,7 +129,7 @@ public final class AntigravityVaultService {
                     planBadge: item.planBadge,
                     quotas: item.quotas,
                     capturedAt: Date(),
-                    sourceLabel: "Cloud 自动池"
+                    sourceLabel: item.sourceLabel
                 )
                 updatedCount += 1
             }
@@ -247,20 +249,25 @@ public final class AntigravityVaultService {
                 _ = await vault.saveVaultCredential(raw, forEmail: key)
                 vaultedEmails.insert(key)
 
-                if case .success(let planBadge, let quotas) = await Self.fetchAccountQuota(accessToken: token),
-                   !quotas.isEmpty {
+                ptyAuthSession?.stop()
+                ptyAuthSession = nil
+
+                let fetched = await Self.fetchQuotaForVaultedAccount(email: key, raw: raw, agyPath: agyPath)
+                if let fetched {
                     AntigravityAccountLedger.shared.recordVaultUpdate(
                         email: email,
-                        planBadge: planBadge,
-                        quotas: quotas,
+                        planBadge: fetched.planBadge,
+                        quotas: fetched.quotas,
                         capturedAt: Date(),
-                        sourceLabel: "Cloud 自动池"
+                        sourceLabel: fetched.sourceLabel
                     )
+                    statusMessage = "已绑定 \(email)，以后全自动刷新"
+                } else {
+                    statusMessage = "已绑定 \(email)，首次拉取余量失败，请点「全部刷新」重试"
                 }
 
                 cleanupAddAccountSession()
                 isAddingAccount = false
-                statusMessage = "已绑定 \(email)，以后全自动刷新"
                 await onCaptured()
                 return
             }
@@ -325,6 +332,48 @@ public final class AntigravityVaultService {
         case unauthorized
         case rejectedPlaceholder
         case failed
+    }
+
+    private nonisolated static func fetchQuotaForVaultedAccount(
+        email: String,
+        raw: String,
+        agyPath: String?
+    ) async -> (planBadge: String?, quotas: [AntigravityLedgerQuota], sourceLabel: String)? {
+        let fallbackPlanBadge = AntigravityKeychainVault.extractPlanBadge(from: raw)
+        let isUnified = AntigravityKeychainVault.isUnifiedCredential(raw)
+
+        if isUnified, let agyPath,
+           let cliData = await AntigravityKeychainVault.shared.fetchQuotaViaIsolatedCLI(forEmail: email, agyPath: agyPath) {
+            let quotas = Self.parseQuotaSummary(cliData)
+            if !quotas.isEmpty {
+                return (fallbackPlanBadge, quotas, "CLI 隔离池")
+            }
+        }
+
+        if var token = AntigravityKeychainVault.extractAccessToken(from: raw) {
+            var result = await Self.fetchAccountQuota(accessToken: token)
+            if case .unauthorized = result, let agyPath {
+                if let renewed = await AntigravityKeychainVault.shared.renewVaultCredential(forEmail: email, agyPath: agyPath),
+                   let newToken = AntigravityKeychainVault.extractAccessToken(from: renewed) {
+                    token = newToken
+                    result = await Self.fetchAccountQuota(accessToken: token)
+                }
+            }
+
+            if case .success(let planBadge, let quotas) = result, !quotas.isEmpty {
+                return (planBadge ?? fallbackPlanBadge, quotas, "Cloud 自动池")
+            }
+        }
+
+        if !isUnified, let agyPath,
+           let cliData = await AntigravityKeychainVault.shared.fetchQuotaViaIsolatedCLI(forEmail: email, agyPath: agyPath) {
+            let quotas = Self.parseQuotaSummary(cliData)
+            if !quotas.isEmpty {
+                return (fallbackPlanBadge, quotas, "CLI 隔离池")
+            }
+        }
+
+        return nil
     }
 
     private nonisolated static func fetchAccountQuota(accessToken: String) async -> FetchResult {
@@ -485,7 +534,23 @@ public final class AntigravityVaultService {
     }
 
     public nonisolated static func parseQuotaSummary(_ data: Data) -> [AntigravityLedgerQuota] {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        var decodedRoot = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        if decodedRoot == nil, let text = String(data: data, encoding: .utf8) {
+            let lines = text.split(whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            for line in lines.reversed() where line.hasPrefix("{") {
+                if let lineData = line.data(using: .utf8),
+                   let obj = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
+                    decodedRoot = obj
+                    break
+                }
+            }
+        }
+        guard let root = decodedRoot else {
+            return []
+        }
+
+        if (root["status"] as? String)?.uppercased() == "ERROR" {
             return []
         }
 
@@ -495,6 +560,10 @@ public final class AntigravityVaultService {
         } else if let resp = root["response"] as? [String: Any], let g = resp["groups"] as? [[String: Any]] {
             groups = g
         } else if let summary = root["summary"] as? [String: Any], let g = summary["groups"] as? [[String: Any]] {
+            groups = g
+        } else if let command = root["command"] as? [String: Any],
+                  let cmdData = command["data"] as? [String: Any],
+                  let g = cmdData["groups"] as? [[String: Any]] {
             groups = g
         } else {
             groups = nil
