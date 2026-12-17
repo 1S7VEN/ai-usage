@@ -18,6 +18,16 @@ struct AntigravityLedgerSectionView: View {
     @State private var editingEmail: String?
     @State private var draftNickname = ""
     @State private var authCodeInput = ""
+    @AppStorage("com.one7.ai-usage.antigravityLedgerFilter") private var filterRaw = AntigravityLedgerFilter.all.rawValue
+    @AppStorage("com.one7.ai-usage.antigravityLedgerSort") private var sortRaw = AntigravityLedgerSort.weeklyFirst.rawValue
+
+    private var selectedFilter: AntigravityLedgerFilter {
+        AntigravityLedgerFilter(rawValue: filterRaw) ?? .all
+    }
+
+    private var selectedSort: AntigravityLedgerSort {
+        AntigravityLedgerSort(rawValue: sortRaw) ?? .weeklyFirst
+    }
 
     private static let palette: [Color] = [.purple, .orange, .teal, .pink, .blue, .green]
 
@@ -163,6 +173,15 @@ struct AntigravityLedgerSectionView: View {
         let readyInactiveCount = ledger.entries.filter {
             $0.id != ledger.activeEmail && $0.isAllTimedQuotasReset(at: now)
         }.count
+        let totalCount = ledger.entries.count
+        let availableCount = ledger.entries.filter { $0.isAvailable(at: now) }.count
+        let depletedCount = totalCount - availableCount
+        let displayed = AntigravityAccountLedger.filteredAndSorted(
+            ledger.entries,
+            filter: selectedFilter,
+            sort: selectedSort,
+            at: now
+        )
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -189,10 +208,104 @@ struct AntigravityLedgerSectionView: View {
             }
             .padding(.horizontal, 4)
 
-            ForEach(Array(ledger.entries.enumerated()), id: \.element.id) { index, entry in
-                entryCard(entry: entry, index: index, now: now)
+            HStack(spacing: 5) {
+                filterChip(
+                    filter: .all,
+                    title: "全部 \(totalCount)",
+                    activeColor: theme.accentPrimary
+                )
+                filterChip(
+                    filter: .available,
+                    title: "可用 \(availableCount)",
+                    activeColor: theme.statusHealthy
+                )
+                filterChip(
+                    filter: .depleted,
+                    title: "已耗尽 \(depletedCount)",
+                    activeColor: theme.statusCritical
+                )
+
+                Spacer(minLength: 4)
+
+                Menu {
+                    ForEach(AntigravityLedgerSort.allCases) { option in
+                        Button {
+                            sortRaw = option.rawValue
+                        } label: {
+                            let labelText = switch option {
+                            case .weeklyFirst: "每周优先（每周→会话）"
+                            case .sessionFirst: "会话优先（会话→每周）"
+                            case .manual: "手动顺序"
+                            }
+                            if option == selectedSort {
+                                Label(labelText, systemImage: "checkmark")
+                            } else {
+                                Text(labelText)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.up.arrow.down")
+                            .popoverFont(8)
+                        Text(selectedSort.label)
+                            .popoverFont(9, weight: .semibold)
+                    }
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(theme.glassBackground.opacity(0.65)))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("切换多账号排序方式")
+            }
+            .padding(.horizontal, 4)
+
+            if displayed.isEmpty {
+                HStack(spacing: 8) {
+                    Text("当前筛选下无账号")
+                        .popoverFont(10, weight: .medium)
+                        .foregroundStyle(theme.textTertiary)
+                    Spacer()
+                    Button("显示全部") {
+                        filterRaw = AntigravityLedgerFilter.all.rawValue
+                    }
+                    .popoverFont(9, weight: .semibold)
+                    .foregroundStyle(theme.accentPrimary)
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 10).fill(theme.glassBackground.opacity(0.45)))
+            } else {
+                ForEach(Array(displayed.enumerated()), id: \.element.id) { index, entry in
+                    entryCard(entry: entry, index: index, now: now)
+                }
             }
         }
+    }
+
+    private func filterChip(filter: AntigravityLedgerFilter, title: String, activeColor: Color) -> some View {
+        let isSelected = selectedFilter == filter
+        return Button {
+            filterRaw = filter.rawValue
+        } label: {
+            Text(title)
+                .popoverFont(9, weight: .semibold)
+                .foregroundStyle(isSelected ? activeColor : theme.textSecondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule().fill(
+                        isSelected
+                            ? activeColor.opacity(0.18)
+                            : theme.glassBackground.opacity(0.6)
+                    )
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -287,6 +400,7 @@ struct AntigravityLedgerSectionView: View {
     private func entryCard(entry: AntigravityLedgerEntry, index: Int, now: Date) -> some View {
         let isActive = (entry.id == ledger.activeEmail)
         let isResetReady = !isActive && entry.isAllTimedQuotasReset(at: now)
+        let colorIndex = ledger.entries.firstIndex(where: { $0.id == entry.id }) ?? index
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -294,7 +408,7 @@ struct AntigravityLedgerSectionView: View {
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 22, height: 22)
-                    .background(Circle().fill(Self.palette[index % Self.palette.count]))
+                    .background(Circle().fill(Self.palette[colorIndex % Self.palette.count]))
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
@@ -357,11 +471,14 @@ struct AntigravityLedgerSectionView: View {
                         editingEmail = entry.id
                         draftNickname = entry.nickname
                     }
-                    if index > 0 {
-                        Button("上移") { ledger.move(email: entry.email, offset: -1) }
-                    }
-                    if index < ledger.entries.count - 1 {
-                        Button("下移") { ledger.move(email: entry.email, offset: 1) }
+                    if selectedSort == .manual {
+                        let manualIndex = ledger.entries.firstIndex(where: { $0.id == entry.id }) ?? index
+                        if manualIndex > 0 {
+                            Button("上移") { ledger.move(email: entry.email, offset: -1) }
+                        }
+                        if manualIndex < ledger.entries.count - 1 {
+                            Button("下移") { ledger.move(email: entry.email, offset: 1) }
+                        }
                     }
                     Divider()
                     Button("移除", role: .destructive) {

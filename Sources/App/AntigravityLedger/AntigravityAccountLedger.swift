@@ -62,6 +62,54 @@ public struct AntigravityLedgerEntry: Codable, Equatable, Identifiable, Sendable
         let hadUsageOrTimer = quotas.contains { $0.percentRemaining < 99.9 || $0.resetsAt != nil }
         return hadUsageOrTimer && timed.allSatisfy { $0.hasReset(at: now) }
     }
+
+    public func weeklyRemaining(at now: Date = Date()) -> Double? {
+        quotas.first(where: { $0.id == "weekly" })?.effectivePercentRemaining(at: now)
+    }
+
+    public func sessionRemaining(at now: Date = Date()) -> Double? {
+        quotas.first(where: { $0.id == "session" })?.effectivePercentRemaining(at: now)
+    }
+
+    /// True when the account currently has usable quota remaining (neither weekly nor session is depleted).
+    public func isAvailable(at now: Date = Date()) -> Bool {
+        let weekly = weeklyRemaining(at: now)
+        let session = sessionRemaining(at: now)
+        if weekly != nil || session != nil {
+            return (weekly ?? 100) > 0.001 && (session ?? 100) > 0.001
+        }
+        return quotas.contains { $0.effectivePercentRemaining(at: now) > 0.001 }
+    }
+}
+
+public enum AntigravityLedgerFilter: String, CaseIterable, Identifiable, Sendable {
+    case all
+    case available
+    case depleted
+
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .all: "全部"
+        case .available: "可用"
+        case .depleted: "已耗尽"
+        }
+    }
+}
+
+public enum AntigravityLedgerSort: String, CaseIterable, Identifiable, Sendable {
+    case weeklyFirst
+    case sessionFirst
+    case manual
+
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .weeklyFirst: "每周优先"
+        case .sessionFirst: "会话优先"
+        case .manual: "手动顺序"
+        }
+    }
 }
 
 /// Local non-secret ledger of Antigravity accounts switched in VS Code.
@@ -236,6 +284,47 @@ public final class AntigravityAccountLedger {
         }
         Task {
             await AntigravityVaultService.shared.removeAccountFromVault(email: email)
+        }
+    }
+
+    public nonisolated static func filteredAndSorted(
+        _ entries: [AntigravityLedgerEntry],
+        filter: AntigravityLedgerFilter,
+        sort: AntigravityLedgerSort,
+        at now: Date = Date()
+    ) -> [AntigravityLedgerEntry] {
+        let filtered: [AntigravityLedgerEntry] = switch filter {
+        case .all:
+            entries
+        case .available:
+            entries.filter { $0.isAvailable(at: now) }
+        case .depleted:
+            entries.filter { !$0.isAvailable(at: now) }
+        }
+
+        switch sort {
+        case .manual:
+            return filtered
+        case .weeklyFirst:
+            return filtered.sorted { lhs, rhs in
+                let lw = lhs.weeklyRemaining(at: now) ?? -1
+                let rw = rhs.weeklyRemaining(at: now) ?? -1
+                if abs(lw - rw) > 0.001 { return lw > rw }
+                let ls = lhs.sessionRemaining(at: now) ?? -1
+                let rs = rhs.sessionRemaining(at: now) ?? -1
+                if abs(ls - rs) > 0.001 { return ls > rs }
+                return lhs.id < rhs.id
+            }
+        case .sessionFirst:
+            return filtered.sorted { lhs, rhs in
+                let ls = lhs.sessionRemaining(at: now) ?? -1
+                let rs = rhs.sessionRemaining(at: now) ?? -1
+                if abs(ls - rs) > 0.001 { return ls > rs }
+                let lw = lhs.weeklyRemaining(at: now) ?? -1
+                let rw = rhs.weeklyRemaining(at: now) ?? -1
+                if abs(lw - rw) > 0.001 { return lw > rw }
+                return lhs.id < rhs.id
+            }
         }
     }
 
