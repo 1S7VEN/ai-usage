@@ -121,7 +121,12 @@ struct AntigravityDefinitionTests {
         #expect(definition.defaultDataSource == "local")
         #expect(definition.dataSources.map(\.kind) == ["local", "cloud", "cli"])
         #expect(definition.dataSources.map(\.label) == ["App", "Cloud", "CLI"])
-        #expect(definition.dataSources.allSatisfy { $0.fallback == nil && $0.fallbackOn.isEmpty })
+        let byKind = Dictionary(uniqueKeysWithValues: definition.dataSources.map { ($0.kind, $0) })
+        #expect(byKind["local"]?.fallback == nil && (byKind["local"]?.fallbackOn.isEmpty == true))
+        #expect(byKind["cli"]?.fallback == nil && (byKind["cli"]?.fallbackOn.isEmpty == true))
+        #expect(byKind["cloud"]?.fallback?.to == "cli")
+        #expect(byKind["cloud"]?.fallback?.sameLogin == true)
+        #expect(byKind["cloud"]?.fallbackOn.isEmpty == true)
     }
 
     @Test func `should keep Antigravity's name, on by default, with dashboard URL and no account form`() throws {
@@ -530,6 +535,23 @@ struct AntigravityDefinitionTests {
         await #expect(throws: Error.self) {
             try await provider.refreshPlain()
         }
+    }
+
+    @Test func `should fall back from cloud to cli when loadCodeAssist rejects unified client`() async throws {
+        let placeholderSummary = #"{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","remainingFraction":1},{"bucketId":"gemini-weekly","remainingFraction":1}]},{"displayName":"Claude and GPT models","buckets":[{"bucketId":"3p-5h","remainingFraction":1}]}]}"#
+        let placeholderModels = #"{"models":{"gemini-2.5-pro":{"displayName":"Gemini 2.5 Pro","quotaInfo":{"remainingFraction":1}}}}"#
+        let rejectedPlan = #"{"allowedTiers":[],"ineligibleTiers":[{"reasonCode":"GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT"}],"isWorkspaceUser":false}"#
+        let cliUsageOutput = #"{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":0.97,"reset_time":"2026-12-17T13:19:36Z"},{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.99,"reset_time":"2026-12-24T08:19:36Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-5h","window":"5h","remaining_fraction":1},{"id":"3p-weekly","window":"weekly","remaining_fraction":1}]}]}}}"#
+        let seen = Seen()
+        let provider = try make(source: "cloud", running: false, answers: [
+            "loadCodeAssist": (200, rejectedPlan),
+            "retrieveUserQuotaSummary": (200, placeholderSummary),
+            "fetchAvailableModels": (200, placeholderModels),
+        ], keychain: #"{"token":{"access_token":"ya29.vsc"}}"#, keychainAccount: "antigravity-unified", cliOutput: cliUsageOutput, seen: seen)
+        let snapshot = try await provider.refreshPlain()
+        #expect(snapshot.quotas.first(where: { $0.quotaType == .session })?.percentRemaining == 97)
+        #expect(snapshot.quotas.first(where: { $0.quotaType == .weekly })?.percentRemaining == 99)
+        #expect(seen.commands.contains { $0.args == ["usage", "--json"] })
     }
 
     @Test func `should prefer antigravity keychain account over antigravity-unified when both exist`() async throws {

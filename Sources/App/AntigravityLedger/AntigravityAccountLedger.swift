@@ -99,7 +99,8 @@ public final class AntigravityAccountLedger {
         let trimmedEmail = snapshot.accountEmail?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasEmail = trimmedEmail.map { !$0.isEmpty } ?? false
         let isCLISource = sourceLabel?.localizedCaseInsensitiveContains("cli") == true
-        let isCLIFallback = !hasEmail && isCLISource && !snapshot.quotas.isEmpty
+        let allowCLISlot = entries.isEmpty || entries.contains(where: { $0.id == "cli-active" })
+        let isCLIFallback = !hasEmail && isCLISource && !snapshot.quotas.isEmpty && allowCLISlot
         guard hasEmail || isCLIFallback else { return }
 
         let rawEmail = hasEmail ? (trimmedEmail ?? "cli-active") : "cli-active"

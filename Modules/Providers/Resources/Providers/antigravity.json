@@ -363,7 +363,8 @@
           "file": "antigravity-usage.js",
           "credential": ["email", "jwtEmail", "topJwtEmail", "userEmail"]
         }
-      }
+      },
+      "fallback": { "to": "cli", "sameLogin": true }
     },
     {
       "kind": "cli",

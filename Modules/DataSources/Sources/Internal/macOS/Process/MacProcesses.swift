@@ -1,4 +1,5 @@
 #if os(macOS)
+import CFNetwork
 import Foundation
 
 /// What the Mac answers about programs: a CLI found through the login shell's
@@ -29,8 +30,60 @@ struct MacProcesses: InstalledPrograms, ScriptStart, LoginShell, ChildLaunch {
     /// The app's environment with the tool folders on `PATH` (launchd gives
     /// an app a minimal one), then the call's changes.
     func environment(for path: String, _ change: ProcessEnvironment) -> [String: String] {
-        ChildEnvironment.exactNames(appEnvironment(), program: path, defaultPath: "/usr/bin:/bin:/usr/sbin:/sbin",
-                                    toolFolders: BinaryLocator.commonPaths, change: change)
+        var env = ChildEnvironment.exactNames(appEnvironment(), program: path, defaultPath: "/usr/bin:/bin:/usr/sbin:/sbin",
+                                              toolFolders: BinaryLocator.commonPaths, change: change)
+        let proxyKeys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]
+        let hasProxy = proxyKeys.contains { !(env[$0]?.isEmpty ?? true) }
+        if !hasProxy {
+            for (key, value) in Self.systemProxyEnvironment() {
+                env[key] = value
+            }
+        }
+        if URL(fileURLWithPath: path).lastPathComponent == "agy" {
+            var parts = (env["GODEBUG"] ?? "")
+                .split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            for flag in ["http2client=0", "tlsmlkem=0"] where !parts.contains(flag) {
+                parts.append(flag)
+            }
+            env["GODEBUG"] = parts.joined(separator: ",")
+        }
+        return env
+    }
+
+    private static func systemProxyEnvironment() -> [String: String] {
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
+            return [:]
+        }
+        var env: [String: String] = [:]
+        if (settings[kCFNetworkProxiesHTTPSEnable as String] as? NSNumber)?.intValue == 1,
+           let host = settings[kCFNetworkProxiesHTTPSProxy as String] as? String, !host.isEmpty,
+           let port = (settings[kCFNetworkProxiesHTTPSPort as String] as? NSNumber)?.intValue {
+            let url = "http://\(host):\(port)"
+            env["HTTPS_PROXY"] = url
+            env["https_proxy"] = url
+        }
+        if (settings[kCFNetworkProxiesHTTPEnable as String] as? NSNumber)?.intValue == 1,
+           let host = settings[kCFNetworkProxiesHTTPProxy as String] as? String, !host.isEmpty,
+           let port = (settings[kCFNetworkProxiesHTTPPort as String] as? NSNumber)?.intValue {
+            let url = "http://\(host):\(port)"
+            env["HTTP_PROXY"] = url
+            env["http_proxy"] = url
+            if env["HTTPS_PROXY"] == nil {
+                env["HTTPS_PROXY"] = url
+                env["https_proxy"] = url
+            }
+        }
+        if env["HTTPS_PROXY"] == nil,
+           (settings[kCFNetworkProxiesSOCKSEnable as String] as? NSNumber)?.intValue == 1,
+           let host = settings[kCFNetworkProxiesSOCKSProxy as String] as? String, !host.isEmpty,
+           let port = (settings[kCFNetworkProxiesSOCKSPort as String] as? NSNumber)?.intValue {
+            let url = "socks5h://\(host):\(port)"
+            env["ALL_PROXY"] = url
+            env["all_proxy"] = url
+        }
+        return env
     }
 
     // Asked to stop (`SIGTERM`), then killed after two seconds (#550).
