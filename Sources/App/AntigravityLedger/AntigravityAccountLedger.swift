@@ -71,14 +71,16 @@ public struct AntigravityLedgerEntry: Codable, Equatable, Identifiable, Sendable
         quotas.first(where: { $0.id == "session" })?.effectivePercentRemaining(at: now)
     }
 
-    /// True when the account currently has usable quota remaining (neither weekly nor session is depleted).
+    public static let minimumUsablePercent: Double = 3.0
+
+    /// True when the account currently has usable quota remaining (both weekly and session >= 3%).
     public func isAvailable(at now: Date = Date()) -> Bool {
         let weekly = weeklyRemaining(at: now)
         let session = sessionRemaining(at: now)
         if weekly != nil || session != nil {
-            return (weekly ?? 100) > 0.001 && (session ?? 100) > 0.001
+            return (weekly ?? 100) >= Self.minimumUsablePercent && (session ?? 100) >= Self.minimumUsablePercent
         }
-        return quotas.contains { $0.effectivePercentRemaining(at: now) > 0.001 }
+        return quotas.contains { $0.effectivePercentRemaining(at: now) >= Self.minimumUsablePercent }
     }
 }
 
@@ -92,7 +94,7 @@ public enum AntigravityLedgerFilter: String, CaseIterable, Identifiable, Sendabl
         switch self {
         case .all: "全部"
         case .available: "可用"
-        case .depleted: "已耗尽"
+        case .depleted: "不可用"
         }
     }
 }
@@ -307,6 +309,9 @@ public final class AntigravityAccountLedger {
             return filtered
         case .weeklyFirst:
             return filtered.sorted { lhs, rhs in
+                let lAvail = lhs.isAvailable(at: now)
+                let rAvail = rhs.isAvailable(at: now)
+                if lAvail != rAvail { return lAvail }
                 let lw = lhs.weeklyRemaining(at: now) ?? -1
                 let rw = rhs.weeklyRemaining(at: now) ?? -1
                 if abs(lw - rw) > 0.001 { return lw > rw }
@@ -317,6 +322,9 @@ public final class AntigravityAccountLedger {
             }
         case .sessionFirst:
             return filtered.sorted { lhs, rhs in
+                let lAvail = lhs.isAvailable(at: now)
+                let rAvail = rhs.isAvailable(at: now)
+                if lAvail != rAvail { return lAvail }
                 let ls = lhs.sessionRemaining(at: now) ?? -1
                 let rs = rhs.sessionRemaining(at: now) ?? -1
                 if abs(ls - rs) > 0.001 { return ls > rs }

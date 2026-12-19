@@ -153,26 +153,29 @@ struct AntigravityVaultParsingTests {
         // a: weekly 50, session 10 (available)
         // b: weekly 50, session 80 (available, wins tie over a on weeklyFirst)
         // c: weekly 0 (past reset -> effective 100%), session 0 (past reset -> effective 100%, available)
-        // d: weekly 80, session 0 (future reset -> depleted!)
-        // e: weekly 0 (future reset), session 100 (depleted!)
+        // d: weekly 80, session 2.9 (below 3% -> unavailable, sorted after available)
+        // e: weekly 2.5 (below 3%), session 100 (unavailable, sorted after available)
+        // f: weekly 3.0, session 3.0 (exact 3% boundary -> available)
         let entries = [
             makeEntry("a@gmail.com", weekly: 50, session: 10),
             makeEntry("b@gmail.com", weekly: 50, session: 80),
             makeEntry("c@gmail.com", weekly: 0, weeklyReset: pastReset, session: 0, sessionReset: pastReset),
-            makeEntry("d@gmail.com", weekly: 80, session: 0, sessionReset: futureReset),
-            makeEntry("e@gmail.com", weekly: 0, weeklyReset: futureReset, session: 100),
+            makeEntry("d@gmail.com", weekly: 80, session: 2.9, sessionReset: futureReset),
+            makeEntry("e@gmail.com", weekly: 2.5, weeklyReset: futureReset, session: 100),
+            makeEntry("f@gmail.com", weekly: 3.0, session: 3.0),
         ]
 
         let weeklyAll = AntigravityAccountLedger.filteredAndSorted(entries, filter: .all, sort: .weeklyFirst, at: now)
-        #expect(weeklyAll.map(\.email) == ["c@gmail.com", "d@gmail.com", "b@gmail.com", "a@gmail.com", "e@gmail.com"])
+        #expect(weeklyAll.map(\.email) == ["c@gmail.com", "b@gmail.com", "a@gmail.com", "f@gmail.com", "d@gmail.com", "e@gmail.com"])
 
         let sessionAll = AntigravityAccountLedger.filteredAndSorted(entries, filter: .all, sort: .sessionFirst, at: now)
-        #expect(sessionAll.map(\.email) == ["c@gmail.com", "e@gmail.com", "b@gmail.com", "a@gmail.com", "d@gmail.com"])
+        #expect(sessionAll.map(\.email) == ["c@gmail.com", "b@gmail.com", "a@gmail.com", "f@gmail.com", "e@gmail.com", "d@gmail.com"])
 
         let availableOnly = AntigravityAccountLedger.filteredAndSorted(entries, filter: .available, sort: .weeklyFirst, at: now)
-        #expect(availableOnly.map(\.email) == ["c@gmail.com", "b@gmail.com", "a@gmail.com"])
+        #expect(availableOnly.map(\.email) == ["c@gmail.com", "b@gmail.com", "a@gmail.com", "f@gmail.com"])
 
         let depletedOnly = AntigravityAccountLedger.filteredAndSorted(entries, filter: .depleted, sort: .weeklyFirst, at: now)
         #expect(depletedOnly.map(\.email) == ["d@gmail.com", "e@gmail.com"])
+        #expect(AntigravityLedgerFilter.depleted.label == "不可用")
     }
 }

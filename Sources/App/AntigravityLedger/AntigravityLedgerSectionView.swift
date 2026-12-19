@@ -221,7 +221,7 @@ struct AntigravityLedgerSectionView: View {
                 )
                 filterChip(
                     filter: .depleted,
-                    title: "已耗尽 \(depletedCount)",
+                    title: "不可用 \(depletedCount)",
                     activeColor: theme.statusCritical
                 )
 
