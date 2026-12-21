@@ -21,3 +21,5 @@ build/
 
 # Local drafts that are never committed
 drafts/
+
+/dist/

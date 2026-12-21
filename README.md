@@ -34,14 +34,7 @@ open -a /Applications/AI用量.app
 需要 macOS + Xcode + [Tuist](https://tuist.io)：
 
 ```bash
-tuist install
-tuist generate --no-open
-./scripts/fix-swiftterm-metal.sh
-xcodebuild build \
-  -scheme ClaudeBar \
-  -workspace ClaudeBar.xcworkspace \
-  -destination 'platform=macOS,arch=arm64' \
-  -configuration Release
+./scripts/build-local.sh
 ```
 
 如需重新生成品牌图标：
@@ -50,7 +43,7 @@ xcodebuild build \
 swift scripts/generate-brand-icons.swift
 ```
 
-每次推送到 `main` 分支会自动触发 GitHub Actions 工作流 [Build AI用量 (macOS)](.github/workflows/build-macos.yml) 打包 `AI-Usage-macOS-arm64.zip`。
+GitHub 仅用于源码同步、版本管理和 Release 发布。推送到 main 不触发编译。脚本在 Apple Silicon Mac 本地完成 Release 构建、临时签名和校验，在 dist/ 中生成 AI-Usage-macOS-arm64.zip 和 AI-Usage-macOS-arm64.dmg。发布时手动选择对应提交并上传本地生成的文件。脚本不会推送、发布或公证。
 
 ## 开源协议与致谢
 
