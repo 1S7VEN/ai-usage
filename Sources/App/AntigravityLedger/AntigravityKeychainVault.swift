@@ -25,14 +25,35 @@ public actor AntigravityKeychainVault {
 
     // MARK: - Active agy CLI slot
 
-    public func readActiveAgyCredential() -> String? {
+    public func readActiveAgyCredential(matchingEmail: String? = nil) -> String? {
+        var candidates: [String] = []
+        if let unified = readGenericPassword(service: Self.agyService, account: Self.agyUnifiedAccount) {
+            let trimmed = unified.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                candidates.append(trimmed)
+            }
+        }
         if let fileData = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8) {
             let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
-                return trimmed
+                candidates.append(trimmed)
             }
         }
-        return readGenericPassword(service: Self.agyService, account: Self.agyAccount)
+        if let legacy = readGenericPassword(service: Self.agyService, account: Self.agyAccount) {
+            let trimmed = legacy.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                candidates.append(trimmed)
+            }
+        }
+
+        if let target = matchingEmail?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+           !target.isEmpty {
+            return candidates.first {
+                Self.extractAccessToken(from: $0) != nil
+                    && Self.extractEmail(from: $0)?.lowercased() == target
+            }
+        }
+        return candidates.first { Self.extractAccessToken(from: $0) != nil } ?? candidates.first
     }
 
     @discardableResult

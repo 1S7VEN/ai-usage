@@ -2,10 +2,11 @@ import AppKit
 import Diagnostics
 import Foundation
 import Observation
+import Quotas
 
-/// Coordinates permanent multi-account binding (`com.one7.ai-usage.antigravity-vault`)
-/// and simultaneous cloud quota refresh + silent OAuth renewal for all bound
-/// Antigravity accounts without forcing the user to `/logout` manually.
+/// Coordinates multi-account binding (`com.one7.ai-usage.antigravity-vault`)
+/// and on-demand sequential quota refresh via the official `agy usage --json` CLI
+/// (no direct private Cloud HTTP calls and no background auto-polling).
 @MainActor
 @Observable
 public final class AntigravityVaultService {
@@ -22,12 +23,8 @@ public final class AntigravityVaultService {
     @ObservationIgnored private var addAccountTask: Task<Void, Never>?
     @ObservationIgnored private var addAccountTempHome: URL?
     @ObservationIgnored private var ptyAuthSession: AntigravityPTYAuthSession?
+    @ObservationIgnored private var departedRefreshInFlight: Set<String> = []
 
-    private nonisolated static let hubUserAgent = "antigravity/hub/2.38.0 darwin/arm64"
-    private nonisolated static let loadCodeAssistURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist")!
-    private nonisolated static let summaryDailyURL = URL(string: "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary")!
-    private nonisolated static let summaryProdURL = URL(string: "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary")!
-    private nonisolated static let userInfoURL = URL(string: "https://www.googleapis.com/oauth2/v2/userinfo")!
 
     public init() {}
 
@@ -51,7 +48,7 @@ public final class AntigravityVaultService {
     public func captureCurrentActive(email: String) async {
         let key = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !key.isEmpty else { return }
-        guard let raw = await AntigravityKeychainVault.shared.readActiveAgyCredential(),
+        guard let raw = await AntigravityKeychainVault.shared.readActiveAgyCredential(matchingEmail: key),
               AntigravityKeychainVault.extractAccessToken(from: raw) != nil else {
             return
         }
@@ -64,26 +61,20 @@ public final class AntigravityVaultService {
         }
     }
 
-    /// Refreshes every bound account in the vault concurrently, silently renewing expired tokens via `agy models`.
+    /// Refreshes every bound account in the vault sequentially via the official `agy usage --json` CLI
+    /// with a 1.5s gap between accounts to avoid burst traffic or direct private API calls.
     public func refreshAllVaultedAccounts(configuredAgyPath: String?) async {
         guard !isRefreshingAll, !isAddingAccount else { return }
         isRefreshingAll = true
         defer { isRefreshingAll = false }
 
-        // Ensure the currently active agy login (if any) is also captured first.
+        // Ensure the currently active agy login (if any) is also captured offline first.
         if let activeRaw = await AntigravityKeychainVault.shared.readActiveAgyCredential(),
-           let activeToken = AntigravityKeychainVault.extractAccessToken(from: activeRaw) {
-            let activeEmail: String?
-            if let embedded = AntigravityKeychainVault.extractEmail(from: activeRaw) {
-                activeEmail = embedded
-            } else {
-                activeEmail = await Self.fetchUserInfoEmail(accessToken: activeToken)
-            }
-            if let activeEmail {
-                let key = activeEmail.lowercased()
-                if await AntigravityKeychainVault.shared.saveVaultCredential(activeRaw, forEmail: key) {
-                    vaultedEmails.insert(key)
-                }
+           AntigravityKeychainVault.extractAccessToken(from: activeRaw) != nil,
+           let activeEmail = AntigravityKeychainVault.extractEmail(from: activeRaw) {
+            let key = activeEmail.lowercased()
+            if await AntigravityKeychainVault.shared.saveVaultCredential(activeRaw, forEmail: key) {
+                vaultedEmails.insert(key)
             }
         }
 
@@ -102,42 +93,174 @@ public final class AntigravityVaultService {
         }
         guard !orderedEmails.isEmpty else { return }
 
-        let resolvedAgyPath = AntigravityCLILoginHelper.resolveAgyPath(configuredPath: configuredAgyPath)
+        guard let resolvedAgyPath = AntigravityCLILoginHelper.resolveAgyPath(configuredPath: configuredAgyPath) else {
+            statusMessage = "未找到 agy CLI，请先安装 ~/.local/bin/agy"
+            return
+        }
+
         var updatedCount = 0
-
-        await withTaskGroup(of: (email: String, planBadge: String?, quotas: [AntigravityLedgerQuota], sourceLabel: String)?.self) { group in
-            for email in orderedEmails {
-                group.addTask {
-                    guard let raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: email) else {
-                        return nil
-                    }
-                    guard let fetched = await Self.fetchQuotaForVaultedAccount(
-                        email: email,
-                        raw: raw,
-                        agyPath: resolvedAgyPath
-                    ) else {
-                        return nil
-                    }
-                    return (email, fetched.planBadge, fetched.quotas, fetched.sourceLabel)
-                }
+        for (index, email) in orderedEmails.enumerated() {
+            if Task.isCancelled { break }
+            if index > 0 {
+                try? await Task.sleep(for: .milliseconds(1500))
+                if Task.isCancelled { break }
             }
-
-            for await item in group {
-                guard let item else { continue }
-                AntigravityAccountLedger.shared.recordVaultUpdate(
-                    email: item.email,
-                    planBadge: item.planBadge,
-                    quotas: item.quotas,
-                    capturedAt: Date(),
-                    sourceLabel: item.sourceLabel
-                )
-                updatedCount += 1
+            statusMessage = "正在通过官方 CLI 串行刷新 (\(index + 1)/\(orderedEmails.count))…"
+            guard let raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: email),
+                  let fetched = await Self.fetchQuotaForVaultedAccount(
+                      email: email,
+                      raw: raw,
+                      agyPath: resolvedAgyPath
+                  ) else {
+                continue
             }
+            AntigravityAccountLedger.shared.recordVaultUpdate(
+                email: email,
+                planBadge: fetched.planBadge,
+                quotas: fetched.quotas,
+                capturedAt: Date(),
+                sourceLabel: fetched.sourceLabel
+            )
+            updatedCount += 1
         }
 
         if updatedCount > 0 {
-            statusMessage = "已同步 \(updatedCount) 个账号实时余量"
+            statusMessage = "已通过官方 CLI 同步 \(updatedCount)/\(orderedEmails.count) 个账号"
+        } else {
+            statusMessage = "官方 CLI 未返回可用余量，请确认各账号登录态"
         }
+    }
+
+    /// Refreshes a single bound account on demand via the official `agy usage --json` CLI.
+    public func refreshSingleAccount(email: String, configuredAgyPath: String?) async {
+        guard !isRefreshingAll, !isAddingAccount else { return }
+        let key = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return }
+
+        isRefreshingAll = true
+        defer { isRefreshingAll = false }
+
+        guard let resolvedAgyPath = AntigravityCLILoginHelper.resolveAgyPath(configuredPath: configuredAgyPath) else {
+            statusMessage = "未找到 agy CLI，请先安装 ~/.local/bin/agy"
+            return
+        }
+
+        statusMessage = "正在通过官方 CLI 刷新 \(email)…"
+        guard let raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: key),
+              let fetched = await Self.fetchQuotaForVaultedAccount(
+                  email: key,
+                  raw: raw,
+                  agyPath: resolvedAgyPath
+              ) else {
+            statusMessage = "官方 CLI 刷新 \(email) 失败，请检查登录态"
+            return
+        }
+
+        AntigravityAccountLedger.shared.recordVaultUpdate(
+            email: email,
+            planBadge: fetched.planBadge,
+            quotas: fetched.quotas,
+            capturedAt: Date(),
+            sourceLabel: fetched.sourceLabel
+        )
+        statusMessage = "已通过官方 CLI 刷新 \(email)"
+    }
+
+    /// Decides whether a previously active account should be refreshed after a sign-out or switch.
+    public nonisolated static func departedEmailToRefresh(
+        previousEmail: String?,
+        newEmail: String?,
+        isSignOutError: Bool,
+        alreadyRefreshedEmail: String?
+    ) -> String? {
+        func normalize(_ raw: String?) -> String? {
+            guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !trimmed.isEmpty,
+                  trimmed.lowercased() != "cli-active" else {
+                return nil
+            }
+            return trimmed
+        }
+
+        guard let previous = normalize(previousEmail) else { return nil }
+        let prevKey = previous.lowercased()
+
+        if let next = normalize(newEmail) {
+            return next.lowercased() != prevKey ? previous : nil
+        }
+
+        if isSignOutError {
+            if let refreshed = normalize(alreadyRefreshedEmail),
+               refreshed.lowercased() == prevKey {
+                return nil
+            }
+            return previous
+        }
+
+        return nil
+    }
+
+    /// Heuristic classifier for sign-out / authentication-required errors from the active provider slot.
+    public nonisolated static func isLikelySignOutError(_ error: Error) -> Bool {
+        if let usageError = error as? UsageError {
+            if case .authenticationRequired = usageError {
+                return true
+            }
+        }
+        let message = error.localizedDescription.lowercased()
+        let keywords = [
+            "sign in",
+            "signed out",
+            "logged out",
+            "not authenticated",
+            "authentication",
+            "登录",
+            "凭证",
+            "未认证",
+        ]
+        return keywords.contains { message.contains($0) }
+    }
+
+    /// Silently refreshes an account that just signed out or got switched away in VS Code / `agy`,
+    /// using its vaulted credential in an isolated CLI environment.
+    public func refreshDepartedAccountIfNeeded(email: String, configuredAgyPath: String?) async {
+        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = trimmed.lowercased()
+        guard !key.isEmpty,
+              key != "cli-active",
+              !departedRefreshInFlight.contains(key),
+              !isRefreshingAll,
+              !isAddingAccount else {
+            return
+        }
+
+        guard let raw = await AntigravityKeychainVault.shared.readVaultCredential(forEmail: key) else {
+            return
+        }
+        guard let resolvedAgyPath = AntigravityCLILoginHelper.resolveAgyPath(configuredPath: configuredAgyPath) else {
+            return
+        }
+
+        departedRefreshInFlight.insert(key)
+        defer { departedRefreshInFlight.remove(key) }
+
+        guard let fetched = await Self.fetchQuotaForVaultedAccount(
+            email: key,
+            raw: raw,
+            agyPath: resolvedAgyPath
+        ) else {
+            statusMessage = "检测到 \(trimmed) 已退出，原凭据已失效，保留退出前记录"
+            return
+        }
+
+        AntigravityAccountLedger.shared.recordVaultUpdate(
+            email: trimmed,
+            planBadge: fetched.planBadge,
+            quotas: fetched.quotas,
+            capturedAt: Date(),
+            sourceLabel: fetched.sourceLabel
+        )
+        statusMessage = "已自动更新刚退出的账号 \(trimmed)"
     }
 
     /// Runs `agy` in an isolated headless PTY (with disposable keychain & system proxy),
@@ -162,18 +285,12 @@ public final class AntigravityVaultService {
             let fm = FileManager.default
             let vault = AntigravityKeychainVault.shared
 
-            // Read-only capture of whichever global account is active so it is also vaulted.
+            // Read-only offline capture of whichever global account is active so it is also vaulted.
             if let activeRaw = await vault.readActiveAgyCredential(),
-               let activeToken = AntigravityKeychainVault.extractAccessToken(from: activeRaw) {
-                let activeEmail: String?
-                if let embedded = AntigravityKeychainVault.extractEmail(from: activeRaw) {
-                    activeEmail = embedded
-                } else {
-                    activeEmail = await Self.fetchUserInfoEmail(accessToken: activeToken)
-                }
-                if let activeEmail, await vault.saveVaultCredential(activeRaw, forEmail: activeEmail) {
-                    vaultedEmails.insert(activeEmail.lowercased())
-                }
+               AntigravityKeychainVault.extractAccessToken(from: activeRaw) != nil,
+               let activeEmail = AntigravityKeychainVault.extractEmail(from: activeRaw),
+               await vault.saveVaultCredential(activeRaw, forEmail: activeEmail) {
+                vaultedEmails.insert(activeEmail.lowercased())
             }
 
             let tempHome = fm.temporaryDirectory
@@ -230,18 +347,9 @@ public final class AntigravityVaultService {
                 }
 
                 guard let raw = await vault.readIsolatedCredential(in: tempHome),
-                      let token = AntigravityKeychainVault.extractAccessToken(from: raw) else {
-                    continue
-                }
-
-                let resolvedEmail: String?
-                if let embedded = AntigravityKeychainVault.extractEmail(from: raw) {
-                    resolvedEmail = embedded
-                } else {
-                    resolvedEmail = await Self.fetchUserInfoEmail(accessToken: token)
-                }
-
-                guard let email = resolvedEmail, !email.isEmpty else {
+                      AntigravityKeychainVault.extractAccessToken(from: raw) != nil,
+                      let email = AntigravityKeychainVault.extractEmail(from: raw),
+                      !email.isEmpty else {
                     continue
                 }
 
@@ -261,7 +369,7 @@ public final class AntigravityVaultService {
                         capturedAt: Date(),
                         sourceLabel: fetched.sourceLabel
                     )
-                    statusMessage = "已绑定 \(email)，以后全自动刷新"
+                    statusMessage = "已绑定 \(email)，需要时可点「全部刷新」或单号刷新"
                 } else {
                     statusMessage = "已绑定 \(email)，首次拉取余量失败，请点「全部刷新」重试"
                 }
@@ -325,213 +433,26 @@ public final class AntigravityVaultService {
         }
     }
 
-    // MARK: - Network Queries
-
-    private enum FetchResult: Sendable {
-        case success(planBadge: String?, quotas: [AntigravityLedgerQuota])
-        case unauthorized
-        case rejectedPlaceholder
-        case failed
-    }
+    // MARK: - Official CLI Quota Queries
 
     private nonisolated static func fetchQuotaForVaultedAccount(
         email: String,
         raw: String,
         agyPath: String?
     ) async -> (planBadge: String?, quotas: [AntigravityLedgerQuota], sourceLabel: String)? {
+        guard let agyPath else { return nil }
         let fallbackPlanBadge = AntigravityKeychainVault.extractPlanBadge(from: raw)
-        let isUnified = AntigravityKeychainVault.isUnifiedCredential(raw)
-
-        if isUnified, let agyPath,
-           let cliData = await AntigravityKeychainVault.shared.fetchQuotaViaIsolatedCLI(forEmail: email, agyPath: agyPath) {
-            let quotas = Self.parseQuotaSummary(cliData)
-            if !quotas.isEmpty {
-                return (fallbackPlanBadge, quotas, "CLI 隔离池")
-            }
+        guard let cliData = await AntigravityKeychainVault.shared.fetchQuotaViaIsolatedCLI(forEmail: email, agyPath: agyPath) else {
+            return nil
         }
-
-        if var token = AntigravityKeychainVault.extractAccessToken(from: raw) {
-            var result = await Self.fetchAccountQuota(accessToken: token)
-            if case .unauthorized = result, let agyPath {
-                if let renewed = await AntigravityKeychainVault.shared.renewVaultCredential(forEmail: email, agyPath: agyPath),
-                   let newToken = AntigravityKeychainVault.extractAccessToken(from: renewed) {
-                    token = newToken
-                    result = await Self.fetchAccountQuota(accessToken: token)
-                }
-            }
-
-            if case .success(let planBadge, let quotas) = result, !quotas.isEmpty {
-                return (planBadge ?? fallbackPlanBadge, quotas, "Cloud 自动池")
-            }
-        }
-
-        if !isUnified, let agyPath,
-           let cliData = await AntigravityKeychainVault.shared.fetchQuotaViaIsolatedCLI(forEmail: email, agyPath: agyPath) {
-            let quotas = Self.parseQuotaSummary(cliData)
-            if !quotas.isEmpty {
-                return (fallbackPlanBadge, quotas, "CLI 隔离池")
-            }
-        }
-
-        return nil
-    }
-
-    private nonisolated static func fetchAccountQuota(accessToken: String) async -> FetchResult {
-        var planInfo = ParsedPlan(project: nil, planBadge: nil, isClientRejected: false)
-        if let planRes = await postJSON(url: Self.loadCodeAssistURL, token: accessToken, body: [
-            "metadata": [
-                "ideType": "ANTIGRAVITY",
-                "platform": "PLATFORM_UNSPECIFIED",
-                "pluginType": "GEMINI",
-            ],
-        ]) {
-            if planRes.status == 401 || planRes.status == 403 {
-                return .unauthorized
-            }
-            if planRes.status == 200 {
-                planInfo = Self.parseLoadCodeAssist(planRes.data)
-            }
-        }
-
-        let summaryBody: [String: Any] = planInfo.project.map { ["project": $0] } ?? [:]
-        var quotas: [AntigravityLedgerQuota] = []
-
-        if let dailyRes = await postJSON(url: Self.summaryDailyURL, token: accessToken, body: summaryBody) {
-            if dailyRes.status == 401 {
-                return .unauthorized
-            }
-            if dailyRes.status == 200 {
-                quotas = Self.parseQuotaSummary(dailyRes.data)
-            }
-        }
-
-        let hasPrimaryPools = quotas.contains { $0.id == "session" || $0.id == "weekly" }
-        if !hasPrimaryPools,
-           let prodRes = await postJSON(url: Self.summaryProdURL, token: accessToken, body: summaryBody) {
-            if prodRes.status == 401 {
-                return .unauthorized
-            }
-            if prodRes.status == 200 {
-                let prodQuotas = Self.parseQuotaSummary(prodRes.data)
-                if !prodQuotas.isEmpty {
-                    var seenIds = Set(quotas.map(\.id))
-                    for item in prodQuotas where seenIds.insert(item.id).inserted {
-                        quotas.append(item)
-                    }
-                }
-            }
-        }
-
+        let quotas = Self.parseQuotaSummary(cliData)
         guard !quotas.isEmpty else {
-            return .failed
-        }
-
-        let hasMeasuredQuota = quotas.contains { $0.percentRemaining < 99.9 || $0.resetsAt != nil }
-        if planInfo.isClientRejected && !hasMeasuredQuota {
-            return .rejectedPlaceholder
-        }
-
-        return .success(planBadge: planInfo.planBadge, quotas: quotas)
-    }
-
-    private nonisolated static func fetchUserInfoEmail(accessToken: String) async -> String? {
-        var req = URLRequest(url: Self.userInfoURL, timeoutInterval: 10)
-        req.httpMethod = "GET"
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        guard let (data, resp) = try? await URLSession.shared.data(for: req),
-              let http = resp as? HTTPURLResponse, http.statusCode == 200,
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let email = json["email"] as? String else {
             return nil
         }
-        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.contains("@") ? trimmed : nil
-    }
-
-    private nonisolated static func postJSON(url: URL, token: String, body: [String: Any]) async -> (status: Int, data: Data)? {
-        var req = URLRequest(url: url, timeoutInterval: 15)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.setValue(Self.hubUserAgent, forHTTPHeaderField: "User-Agent")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            guard let http = resp as? HTTPURLResponse else { return nil }
-            return (http.statusCode, data)
-        } catch {
-            return nil
-        }
+        return (fallbackPlanBadge, quotas, "官方 CLI")
     }
 
     // MARK: - Pure Static Response Parsers
-
-    public struct ParsedPlan: Equatable, Sendable {
-        public let project: String?
-        public let planBadge: String?
-        public let isClientRejected: Bool
-    }
-
-    public nonisolated static func parseLoadCodeAssist(_ data: Data) -> ParsedPlan {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return ParsedPlan(project: nil, planBadge: nil, isClientRejected: false)
-        }
-
-        let project: String?
-        if let str = json["cloudaicompanionProject"] as? String, !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            project = str.trimmingCharacters(in: .whitespacesAndNewlines)
-        } else if let obj = json["cloudaicompanionProject"] as? [String: Any],
-                  let id = obj["id"] as? String,
-                  !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            project = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        } else {
-            project = nil
-        }
-
-        let planRaw = resolvePlanString(from: json)
-        let planBadge = planRaw?.uppercased()
-
-        let hasTier = (json["currentTier"] is [String: Any]) || (json["paidTier"] is [String: Any])
-        let ineligible = (json["ineligibleTiers"] as? [[String: Any]]) ?? []
-        let rejected = !hasTier && project == nil && ineligible.contains {
-            ($0["reasonCode"] as? String) == "GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT"
-        }
-
-        return ParsedPlan(project: project, planBadge: planBadge, isClientRejected: rejected)
-    }
-
-    private nonisolated static func resolvePlanString(from json: [String: Any]) -> String? {
-        if let paid = json["paidTier"] as? [String: Any] {
-            if let name = paid["name"] as? String, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return name.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            if let id = paid["id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return "PAID"
-            }
-        }
-        if let planInfo = json["planInfo"] as? [String: Any],
-           let planType = planInfo["planType"] as? String,
-           !planType.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return planType.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        if let current = json["currentTier"] as? [String: Any] {
-            if let name = current["name"] as? String, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return name.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            if let id = current["id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                switch id.trimmingCharacters(in: .whitespacesAndNewlines) {
-                case "standard-tier": return "PAID"
-                case "free-tier": return "FREE"
-                case "legacy-tier": return "LEGACY"
-                case let other: return other
-                }
-            }
-        }
-        return nil
-    }
 
     public nonisolated static func parseQuotaSummary(_ data: Data) -> [AntigravityLedgerQuota] {
         var decodedRoot = try? JSONSerialization.jsonObject(with: data) as? [String: Any]

@@ -7,6 +7,7 @@ import Providers
 /// showing last recorded remaining percentages, live reset countdowns, and inline nicknames.
 struct AntigravityLedgerSectionView: View {
     var onRefreshAll: (() -> Void)? = nil
+    var onRefreshSingle: ((String) -> Void)? = nil
     var onAddAccount: (() -> Void)? = nil
     var onCancelAddAccount: (() -> Void)? = nil
 
@@ -157,7 +158,7 @@ struct AntigravityLedgerSectionView: View {
             Image(systemName: "person.2.fill")
                 .popoverFont(10)
                 .foregroundStyle(theme.accentPrimary)
-            Text("多账号自动池（已记 \(settings.shown(only.displayName))）· 点右侧「+ 添加账号」一次绑定即永久全自动刷新")
+            Text("多账号 CLI 池（已记 \(settings.shown(only.displayName))）· 已关闭后台自动轮询，按需点「全部刷新」或单号菜单刷新")
                 .popoverFont(10, weight: .medium)
                 .foregroundStyle(theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -326,7 +327,7 @@ struct AntigravityLedgerSectionView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(vault.isRefreshingAll || vault.isAddingAccount)
-                .help("并发刷新已绑定的全部账号余量（过期自动静默续期）")
+                .help("通过官方 agy usage --json 逐个串行刷新已绑定账号（间隔 1.5 秒，不直连私有接口）")
             }
 
             if vault.isAddingAccount {
@@ -427,7 +428,7 @@ struct AntigravityLedgerSectionView: View {
                         }
 
                         if vault.vaultedEmails.contains(entry.id) {
-                            Text("自动")
+                            Text("CLI")
                                 .popoverFont(8, weight: .semibold)
                                 .foregroundStyle(theme.statusHealthy)
                                 .padding(.horizontal, 5)
@@ -467,6 +468,12 @@ struct AntigravityLedgerSectionView: View {
                 }
 
                 Menu {
+                    if vault.vaultedEmails.contains(entry.id), let onRefreshSingle {
+                        Button("刷新此账号") {
+                            onRefreshSingle(entry.email)
+                        }
+                        .disabled(vault.isRefreshingAll || vault.isAddingAccount)
+                    }
                     Button("备注名称…") {
                         editingEmail = entry.id
                         draftNickname = entry.nickname

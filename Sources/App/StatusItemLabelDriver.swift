@@ -45,7 +45,7 @@ final class StatusItemLabelDriver {
     private var lastLabelSelection: [String]?
     private var lastLedgerEmail: String?
     private var lastLedgerCapturedAt: Date?
-    private var lastVaultBackgroundRefreshAt: Date?
+    private var lastSignOutRefreshedEmail: String?
 
     /// Coalesces renders into actual button writes: at most one per
     /// `minimumWriteInterval`, plus the trailing flush. Everything the pixels
@@ -146,17 +146,50 @@ final class StatusItemLabelDriver {
     }
 
     private func currentLabelContent() -> LabelContent {
-        if let ag = monitor.login(id: "antigravity"), let agSnapshot = monitor.usage(of: ag) {
-            if agSnapshot.accountEmail != lastLedgerEmail || agSnapshot.capturedAt != lastLedgerCapturedAt {
-                lastLedgerEmail = agSnapshot.accountEmail
-                lastLedgerCapturedAt = agSnapshot.capturedAt
-                let agSource = ag.answeredByLabel
-                Task { @MainActor in
-                    AntigravityAccountLedger.shared.record(snapshot: agSnapshot, sourceLabel: agSource)
-                    if let email = agSnapshot.accountEmail, !email.isEmpty {
-                        await AntigravityVaultService.shared.captureCurrentActive(email: email)
+        if let ag = monitor.login(id: "antigravity") {
+            let agError = ag.lastError
+            let configuredAgyPath = monitor.product(of: ag)?.configuration.cliPath
+            if let agSnapshot = monitor.usage(of: ag), agError == nil {
+                if agSnapshot.accountEmail != lastLedgerEmail || agSnapshot.capturedAt != lastLedgerCapturedAt {
+                    let previousEmail = lastLedgerEmail ?? AntigravityAccountLedger.shared.activeEmail
+                    let departedEmail = AntigravityVaultService.departedEmailToRefresh(
+                        previousEmail: previousEmail,
+                        newEmail: agSnapshot.accountEmail,
+                        isSignOutError: false,
+                        alreadyRefreshedEmail: nil
+                    )
+                    lastLedgerEmail = agSnapshot.accountEmail
+                    lastLedgerCapturedAt = agSnapshot.capturedAt
+                    lastSignOutRefreshedEmail = nil
+                    let agSource = ag.answeredByLabel
+                    Task { @MainActor in
+                        AntigravityAccountLedger.shared.record(snapshot: agSnapshot, sourceLabel: agSource)
+                        if let email = agSnapshot.accountEmail, !email.isEmpty {
+                            await AntigravityVaultService.shared.captureCurrentActive(email: email)
+                        }
+                        if let departedEmail {
+                            await AntigravityVaultService.shared.refreshDepartedAccountIfNeeded(
+                                email: departedEmail,
+                                configuredAgyPath: configuredAgyPath
+                            )
+                        }
                     }
-                    await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
+                }
+            } else if let agError, AntigravityVaultService.isLikelySignOutError(agError) {
+                let previousEmail = lastLedgerEmail ?? AntigravityAccountLedger.shared.activeEmail
+                if let departedEmail = AntigravityVaultService.departedEmailToRefresh(
+                    previousEmail: previousEmail,
+                    newEmail: nil,
+                    isSignOutError: true,
+                    alreadyRefreshedEmail: lastSignOutRefreshedEmail
+                ) {
+                    lastSignOutRefreshedEmail = departedEmail.lowercased()
+                    Task { @MainActor in
+                        await AntigravityVaultService.shared.refreshDepartedAccountIfNeeded(
+                            email: departedEmail,
+                            configuredAgyPath: configuredAgyPath
+                        )
+                    }
                 }
             }
         }
@@ -701,18 +734,6 @@ final class StatusItemLabelDriver {
         )
         loopSync = sync
         sync.start()
-        triggerVaultBackgroundRefreshIfNeeded(force: true)
-    }
-
-    private func triggerVaultBackgroundRefreshIfNeeded(force: Bool) {
-        let now = Date()
-        if !force, let last = lastVaultBackgroundRefreshAt, now.timeIntervalSince(last) < 120 {
-            return
-        }
-        lastVaultBackgroundRefreshAt = now
-        Task { @MainActor in
-            await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil)
-        }
     }
 
     private func currentRefreshLoopKey() -> RefreshLoopKey {
@@ -760,7 +781,6 @@ final class StatusItemLabelDriver {
             // is cheap and only repaints when the composed image actually changed.
             for await _ in stream {
                 self.labelSync?.renderNow()
-                self.triggerVaultBackgroundRefreshIfNeeded(force: false)
             }
         }
     }

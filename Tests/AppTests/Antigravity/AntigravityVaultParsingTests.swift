@@ -1,4 +1,5 @@
 import Foundation
+import Quotas
 import Testing
 @testable import ClaudeBar
 
@@ -43,21 +44,6 @@ struct AntigravityVaultParsingTests {
         #expect(AntigravityKeychainVault.unwrapToJSONString(encoded) == rawJson)
         #expect(AntigravityKeychainVault.unwrapToJSONString("  \(rawJson)\n") == rawJson)
         #expect(AntigravityKeychainVault.unwrapToJSONString("invalid-not-json") == nil)
-    }
-
-    @Test
-    func `should parse loadCodeAssist valid plan and client rejection`() throws {
-        let validData = Data(#"{"cloudaicompanionProject":"proj-123","paidTier":{"name":"Google AI Pro"}}"#.utf8)
-        let valid = AntigravityVaultService.parseLoadCodeAssist(validData)
-        #expect(valid.project == "proj-123")
-        #expect(valid.planBadge == "GOOGLE AI PRO")
-        #expect(!valid.isClientRejected)
-
-        let rejectedData = Data(#"{"allowedTiers":[],"ineligibleTiers":[{"reasonCode":"GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT"}]}"#.utf8)
-        let rejected = AntigravityVaultService.parseLoadCodeAssist(rejectedData)
-        #expect(rejected.project == nil)
-        #expect(rejected.planBadge == nil)
-        #expect(rejected.isClientRejected)
     }
 
     @Test
@@ -177,5 +163,76 @@ struct AntigravityVaultParsingTests {
         let depletedOnly = AntigravityAccountLedger.filteredAndSorted(entries, filter: .depleted, sort: .weeklyFirst, at: now)
         #expect(depletedOnly.map(\.email) == ["d@gmail.com", "e@gmail.com"])
         #expect(AntigravityLedgerFilter.depleted.label == "不可用")
+    }
+
+    @Test
+    func `should detect departed account on switch or sign out with deduplication`() throws {
+        // Switch A -> B refreshes A
+        #expect(
+            AntigravityVaultService.departedEmailToRefresh(
+                previousEmail: "Alice@gmail.com",
+                newEmail: "bob@gmail.com",
+                isSignOutError: false,
+                alreadyRefreshedEmail: nil
+            ) == "Alice@gmail.com"
+        )
+        // Same account A -> A (case-insensitive) does not refresh
+        #expect(
+            AntigravityVaultService.departedEmailToRefresh(
+                previousEmail: "Alice@gmail.com",
+                newEmail: "alice@gmail.com",
+                isSignOutError: false,
+                alreadyRefreshedEmail: nil
+            ) == nil
+        )
+        // Sign-out triggers once and deduplicates repeat errors
+        #expect(
+            AntigravityVaultService.departedEmailToRefresh(
+                previousEmail: "Alice@gmail.com",
+                newEmail: nil,
+                isSignOutError: true,
+                alreadyRefreshedEmail: nil
+            ) == "Alice@gmail.com"
+        )
+        #expect(
+            AntigravityVaultService.departedEmailToRefresh(
+                previousEmail: "Alice@gmail.com",
+                newEmail: nil,
+                isSignOutError: true,
+                alreadyRefreshedEmail: "alice@gmail.com"
+            ) == nil
+        )
+        // Non-sign-out error does not trigger
+        #expect(
+            AntigravityVaultService.departedEmailToRefresh(
+                previousEmail: "Alice@gmail.com",
+                newEmail: nil,
+                isSignOutError: false,
+                alreadyRefreshedEmail: nil
+            ) == nil
+        )
+        // cli-active slot is ignored in both previous and new positions
+        #expect(
+            AntigravityVaultService.departedEmailToRefresh(
+                previousEmail: "cli-active",
+                newEmail: "bob@gmail.com",
+                isSignOutError: false,
+                alreadyRefreshedEmail: nil
+            ) == nil
+        )
+        #expect(
+            AntigravityVaultService.departedEmailToRefresh(
+                previousEmail: "alice@gmail.com",
+                newEmail: "CLI-ACTIVE",
+                isSignOutError: false,
+                alreadyRefreshedEmail: nil
+            ) == nil
+        )
+
+        #expect(AntigravityVaultService.isLikelySignOutError(UsageError.authenticationRequired) == true)
+        #expect(AntigravityVaultService.isLikelySignOutError(UsageError.executionFailed("Please sign in first")) == true)
+        #expect(AntigravityVaultService.isLikelySignOutError(UsageError.executionFailed("未找到登录凭证")) == true)
+        #expect(AntigravityVaultService.isLikelySignOutError(UsageError.timeout) == false)
+        #expect(AntigravityVaultService.isLikelySignOutError(UsageError.executionFailed("network timeout")) == false)
     }
 }

@@ -2,7 +2,9 @@
   "profile": {
     "id": "antigravity",
     "name": "Antigravity",
-    "links": { "dashboard": "https://antigravity.google/" },
+    "links": {
+      "dashboard": "https://antigravity.google/"
+    },
     "look": {
       "symbol": "wand.and.stars",
       "icon": "AntigravityIcon",
@@ -25,7 +27,7 @@
           0.85
         ],
         "dark": [
-          0.20,
+          0.2,
           0.45,
           0.95
         ]
@@ -39,7 +41,7 @@
   ],
   "enabledByDefault": true,
   "order": 40,
-  "defaultDataSource": "local",
+  "defaultDataSource": "cli",
   "dataSources": [
     {
       "kind": "local",
@@ -91,282 +93,6 @@
       }
     },
     {
-      "kind": "cloud",
-      "label": "Cloud",
-      "summary": "Reads your quota from Google with the login Antigravity saved",
-      "credential": {
-        "firstOf": [
-          {
-            "jsonFile": {
-              "path": "{{account.home}}/.gemini/antigravity-cli/antigravity-oauth-token",
-              "token": "$.token.access_token",
-              "email": "$.id_token_email",
-              "jwtEmail": "$.token.id_token#jwt.email",
-              "topJwtEmail": "$.id_token#jwt.email",
-              "userEmail": "$.user.email"
-            }
-          },
-          {
-            "keychain": {
-              "service": "gemini",
-              "account": "antigravity",
-              "encoding": "goKeyringBase64",
-              "token": "$.token.access_token",
-              "email": "$.email",
-              "jwtEmail": "$.token.id_token#jwt.email",
-              "topJwtEmail": "$.id_token#jwt.email",
-              "userEmail": "$.user.email"
-            }
-          },
-          {
-            "keychain": {
-              "service": "gemini",
-              "account": "antigravity",
-              "encoding": "goKeyringBase64",
-              "token": "$.access_token",
-              "email": "$.email",
-              "jwtEmail": "$.id_token#jwt.email",
-              "userEmail": "$.user.email"
-            }
-          },
-          {
-            "keychain": {
-              "service": "gemini",
-              "account": "antigravity-unified",
-              "encoding": "goKeyringBase64",
-              "token": "$.token.access_token",
-              "email": "$.email",
-              "jwtEmail": "$.token.id_token#jwt.email",
-              "topJwtEmail": "$.id_token#jwt.email",
-              "userEmail": "$.user.email"
-            }
-          },
-          {
-            "keychain": {
-              "service": "gemini",
-              "account": "antigravity-unified",
-              "encoding": "goKeyringBase64",
-              "token": "$.access_token",
-              "email": "$.email",
-              "jwtEmail": "$.id_token#jwt.email",
-              "userEmail": "$.user.email"
-            }
-          }
-        ],
-        "refresh": {
-          "cli": {
-            "cli": "agy",
-            "args": ["models"],
-            "timeout": 30
-          }
-        }
-      },
-      "fetch": {
-        "http": {
-          "steps": [
-            {
-              "name": "plan",
-              "optional": true,
-              "request": {
-                "url": "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
-                "method": "POST",
-                "timeout": 15,
-                "body": "{\"metadata\":{\"ideType\":\"ANTIGRAVITY\",\"platform\":\"PLATFORM_UNSPECIFIED\",\"pluginType\":\"GEMINI\"}}",
-                "headers": {
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}",
-                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              },
-              "keep": {
-                "project": [
-                  "$.cloudaicompanionProject",
-                  "$.cloudaicompanionProject.id"
-                ],
-                "plan": [
-                  "$.paidTier.name",
-                  "$.paidTier.id",
-                  "$.currentTier.name",
-                  "$.currentTier.id",
-                  "$.planInfo.planType"
-                ]
-              }
-            },
-            {
-              "name": "planDaily",
-              "optional": true,
-              "unless": "project",
-              "request": {
-                "url": "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
-                "method": "POST",
-                "timeout": 15,
-                "body": "{\"metadata\":{\"ideType\":\"ANTIGRAVITY\",\"platform\":\"PLATFORM_UNSPECIFIED\",\"pluginType\":\"GEMINI\"}}",
-                "headers": {
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}",
-                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              },
-              "keep": {
-                "project": [
-                  "$.cloudaicompanionProject",
-                  "$.cloudaicompanionProject.id"
-                ],
-                "plan": [
-                  "$.paidTier.name",
-                  "$.paidTier.id",
-                  "$.currentTier.name",
-                  "$.currentTier.id",
-                  "$.planInfo.planType"
-                ]
-              }
-            },
-            {
-              "name": "summaryDaily",
-              "optional": true,
-              "dropEmpty": ["project"],
-              "request": {
-                "url": "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
-                "method": "POST",
-                "timeout": 15,
-                "body": "{\"project\":\"{{project}}\"}",
-                "headers": {
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}",
-                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              },
-              "keep": {
-                "summaryAnswered": {
-                  "pattern": "(\"gemini-(?:5h|weekly)\")"
-                }
-              }
-            },
-            {
-              "name": "summary",
-              "optional": true,
-              "unless": "summaryAnswered",
-              "dropEmpty": ["project"],
-              "request": {
-                "url": "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
-                "method": "POST",
-                "timeout": 15,
-                "body": "{\"project\":\"{{project}}\"}",
-                "headers": {
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}",
-                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              },
-              "keep": {
-                "summaryAnswered": {
-                  "pattern": "(\"gemini-(?:5h|weekly)\")"
-                }
-              }
-            },
-            {
-              "name": "models",
-              "optional": true,
-              "dropEmpty": ["project"],
-              "request": {
-                "url": "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
-                "method": "POST",
-                "timeout": 15,
-                "body": "{\"project\":\"{{project}}\"}",
-                "headers": {
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}",
-                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              },
-              "keep": {
-                "modelsAnswered": {
-                  "pattern": "(\"models\"\\s*:\\s*\\{)"
-                }
-              }
-            },
-            {
-              "name": "modelsDaily",
-              "optional": true,
-              "unless": "modelsAnswered",
-              "dropEmpty": ["project"],
-              "request": {
-                "url": "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
-                "method": "POST",
-                "timeout": 15,
-                "body": "{\"project\":\"{{project}}\"}",
-                "headers": {
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}",
-                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              },
-              "keep": {
-                "modelsAnswered": {
-                  "pattern": "(\"models\"\\s*:\\s*\\{)"
-                }
-              }
-            },
-            {
-              "name": "quota",
-              "optional": true,
-              "unless": "summaryAnswered",
-              "dropEmpty": ["project"],
-              "request": {
-                "url": "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota",
-                "method": "POST",
-                "timeout": 15,
-                "acceptedStatuses": [200, 403],
-                "body": "{\"project\":\"{{project}}\"}",
-                "headers": {
-                  "Content-Type": "application/json",
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}",
-                  "User-Agent": "antigravity/hub/2.38.0 darwin/arm64"
-                }
-              }
-            },
-            {
-              "name": "userinfo",
-              "optional": true,
-              "unless": "email",
-              "request": {
-                "url": "https://www.googleapis.com/oauth2/v2/userinfo",
-                "method": "GET",
-                "timeout": 10,
-                "acceptedStatuses": [200, 403],
-                "headers": {
-                  "Accept": "application/json",
-                  "Authorization": "Bearer {{token}}"
-                }
-              }
-            }
-          ]
-        }
-      },
-      "errors": {
-        "http.401": {
-          "sessionExpired": "Sign in to Antigravity or run `agy` again."
-        },
-        "http.403": {
-          "sessionExpired": "Sign in to Antigravity or run `agy` again."
-        }
-      },
-      "mapping": {
-        "script": {
-          "file": "antigravity-usage.js",
-          "credential": ["email", "jwtEmail", "topJwtEmail", "userEmail"]
-        }
-      },
-      "fallback": { "to": "cli", "sameLogin": true }
-    },
-    {
       "kind": "cli",
       "label": "CLI",
       "summary": "Runs `agy usage --json` with your agy CLI login",
@@ -399,7 +125,10 @@
       "format": "jsonLines",
       "shapes": [
         {
-          "where": { "path": "$.type", "equals": "PLANNER_RESPONSE" },
+          "where": {
+            "path": "$.type",
+            "equals": "PLANNER_RESPONSE"
+          },
           "at": "$.created_at",
           "model": "$.model",
           "tokens": {
@@ -409,7 +138,10 @@
           }
         },
         {
-          "where": { "path": "$.type", "equals": "CHECKPOINT" },
+          "where": {
+            "path": "$.type",
+            "equals": "CHECKPOINT"
+          },
           "at": "$.created_at",
           "tokens": {
             "input": "$.input_tokens",
@@ -428,7 +160,10 @@
           "format": "jsonLines",
           "shapes": [
             {
-              "where": { "path": "$.type", "equals": "PLANNER_RESPONSE" },
+              "where": {
+                "path": "$.type",
+                "equals": "PLANNER_RESPONSE"
+              },
               "at": "$.created_at",
               "model": "$.model",
               "tokens": {
@@ -438,7 +173,10 @@
               }
             },
             {
-              "where": { "path": "$.type", "equals": "CHECKPOINT" },
+              "where": {
+                "path": "$.type",
+                "equals": "CHECKPOINT"
+              },
               "at": "$.created_at",
               "tokens": {
                 "input": "$.input_tokens",

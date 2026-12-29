@@ -228,14 +228,9 @@ struct MenuContentView: View {
             // Which page is showing is this view's; who is fetched is the
             // domain's — All is everyone, a tab is its unpaused logins.
             if showsAll {
-                Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil) }
                 await monitor.refreshAll(kind: .passive)
                 await readUsage()
             } else {
-                if selectedProviderId == "antigravity" {
-                    let agyPath = monitor.selectedTab?.provider.configuration.cliPath
-                    Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: agyPath) }
-                }
                 await refreshPage(kind: .passive)
             }
 
@@ -405,16 +400,11 @@ struct MenuContentView: View {
         BinaryLocator.invalidateCaches()
         Task { await leaderboard.refresh() }
         if showsAll {
-            Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: nil) }
             Task {
                 await monitor.refreshAll()
                 await readUsage()
             }
         } else {
-            if selectedProviderId == "antigravity" {
-                let agyPath = monitor.selectedTab?.provider.configuration.cliPath
-                Task { await AntigravityVaultService.shared.refreshAllVaultedAccounts(configuredAgyPath: agyPath) }
-            }
             Task {
                 await refreshPage()
             }
@@ -837,6 +827,14 @@ struct MenuContentView: View {
                                 )
                             }
                         },
+                        onRefreshSingle: { email in
+                            Task {
+                                await AntigravityVaultService.shared.refreshSingleAccount(
+                                    email: email,
+                                    configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                                )
+                            }
+                        },
                         onAddAccount: {
                             AntigravityVaultService.shared.startAddAccountFlow(
                                 configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
@@ -889,6 +887,14 @@ struct MenuContentView: View {
                                 )
                             }
                         },
+                        onRefreshSingle: { email in
+                            Task {
+                                await AntigravityVaultService.shared.refreshSingleAccount(
+                                    email: email,
+                                    configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                                )
+                            }
+                        },
                         onAddAccount: {
                             AntigravityVaultService.shared.startAddAccountFlow(
                                 configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
@@ -912,6 +918,14 @@ struct MenuContentView: View {
                         onRefreshAll: {
                             Task {
                                 await AntigravityVaultService.shared.refreshAllVaultedAccounts(
+                                    configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
+                                )
+                            }
+                        },
+                        onRefreshSingle: { email in
+                            Task {
+                                await AntigravityVaultService.shared.refreshSingleAccount(
+                                    email: email,
                                     configuredAgyPath: monitor.selectedTab?.provider.configuration.cliPath
                                 )
                             }
