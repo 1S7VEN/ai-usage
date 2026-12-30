@@ -764,8 +764,26 @@ struct MenuContentView: View {
                             Text(settings.shown(entry.email)).lineLimit(1).truncationMode(.middle)
                             if let plan = entry.plan { Text(plan).foregroundStyle(.secondary) }
                             Spacer()
-                            Button { pendingRemoval = entry.id } label: { Image(systemName: "trash") }
-                                .buttonStyle(.plain).help("删除这条历史快照")
+                            if pendingRemoval == entry.id {
+                                HStack(spacing: 6) {
+                                    Button("取消") { pendingRemoval = nil }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(.secondary)
+                                    Button("确认删除") {
+                                        history.remove(id: entry.id)
+                                        pendingRemoval = nil
+                                    }
+                                    .buttonStyle(.plain)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Color.red.opacity(0.85), in: Capsule())
+                                }
+                            } else {
+                                Button { pendingRemoval = entry.id } label: { Image(systemName: "trash") }
+                                    .buttonStyle(.plain).help("删除这条历史快照")
+                            }
                         }
                         ForEach(entry.windows.indices, id: \.self) { index in
                             let item = entry.windows[index]
@@ -790,13 +808,7 @@ struct MenuContentView: View {
                 }
             }
         }
-        .alert("删除这条历史快照？", isPresented: Binding(get: { pendingRemoval != nil },
-            set: { if !$0 { pendingRemoval = nil } }), presenting: pendingRemoval) { id in
-            Button("删除", role: .destructive) {
-                history.remove(id: id)
-            }
-            Button("取消", role: .cancel) {}
-        }
+        .onDisappear { pendingRemoval = nil }
     }
 
     @ViewBuilder private var productDetails: some View {
