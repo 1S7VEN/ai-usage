@@ -206,8 +206,11 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
     private var isStopped = false
     private var sentSelectGoogle = false
     private var emittedURL = false
+    private var emittedURLFromOpenStub = false
+    private var emittedURLString: String?
     private var emittedError = false
     private var accumulatedCleanText = ""
+    private var capturedURLFileURL: URL?
 
     private static let csiRegex = try? NSRegularExpression(pattern: #"\x1b\[[0-9;?]*[ -/]*[@-~]"#)
     private static let oscRegex = try? NSRegularExpression(pattern: #"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"#)
@@ -234,8 +237,21 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
         let fm = FileManager.default
         let stubBinDir = isolatedHomeURL.appendingPathComponent("bin", isDirectory: true)
         let stubOpenURL = stubBinDir.appendingPathComponent("open", isDirectory: false)
+        let capturedFile = isolatedHomeURL.appendingPathComponent("captured-oauth-url.txt", isDirectory: false)
+        try? fm.removeItem(at: capturedFile)
         try? fm.createDirectory(at: stubBinDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try? "#!/bin/sh\nexit 0\n".write(to: stubOpenURL, atomically: true, encoding: .utf8)
+        let stubScript = """
+        #!/bin/sh
+        for arg in "$@"; do
+          case "$arg" in
+            https://accounts.google.com/*)
+              printf '%s' "$arg" > "$HOME/captured-oauth-url.txt"
+              ;;
+          esac
+        done
+        exit 0
+        """ + "\n"
+        try? stubScript.write(to: stubOpenURL, atomically: true, encoding: .utf8)
         try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubOpenURL.path)
 
         var env = ProcessInfo.processInfo.environment
@@ -263,8 +279,11 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
         self.isStopped = false
         self.sentSelectGoogle = false
         self.emittedURL = false
+        self.emittedURLFromOpenStub = false
+        self.emittedURLString = nil
         self.emittedError = false
         self.accumulatedCleanText = ""
+        self.capturedURLFileURL = capturedFile
         lock.unlock()
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -352,8 +371,22 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
             shouldSelectGoogle = true
         }
 
+        if !emittedURLFromOpenStub, let capturedFile = capturedURLFileURL,
+           let raw = try? String(contentsOf: capturedFile, encoding: .utf8) {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let url = URL(string: trimmed), Self.isValidOAuthURL(url) {
+                emittedURLFromOpenStub = true
+                if emittedURLString != url.absoluteString {
+                    emittedURL = true
+                    emittedURLString = url.absoluteString
+                    parsedURL = url
+                }
+            }
+        }
+
         if !emittedURL, let url = Self.extractOAuthURL(from: fullText) {
             emittedURL = true
+            emittedURLString = url.absoluteString
             parsedURL = url
         }
 
@@ -404,16 +437,37 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
         return text
     }
 
-    private static func extractOAuthURL(from text: String) -> URL? {
+    static func isValidOAuthURL(_ url: URL) -> Bool {
+        guard url.scheme == "https",
+              url.host == "accounts.google.com",
+              url.path.hasPrefix("/o/oauth2/"),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let items = components.queryItems else {
+            return false
+        }
+        var seen = Set<String>()
+        for item in items {
+            if !seen.insert(item.name).inserted {
+                return false
+            }
+        }
+        return seen.contains("client_id")
+            && seen.contains("scope")
+            && seen.contains("state")
+            && seen.contains("redirect_uri")
+    }
+
+    static func extractOAuthURL(from text: String) -> URL? {
         let prefix = "https://accounts.google.com/o/oauth2/auth?"
-        guard let startRange = text.range(of: prefix) else { return nil }
-        let tail = text[startRange.lowerBound...]
-        let endMarker = tail.range(of: "Copy and paste")
-            ?? tail.range(of: "Click here to authenticate")
+        let endMarker = text.range(of: "Copy and paste")
+            ?? text.range(of: "Click here to authenticate")
         guard let endRange = endMarker else { return nil }
-        let rawSegment = String(tail[..<endRange.lowerBound])
+        let beforeMarker = text[..<endRange.lowerBound]
+        guard let startRange = beforeMarker.range(of: prefix, options: .backwards) else { return nil }
+        let rawSegment = String(beforeMarker[startRange.lowerBound...])
         let compact = rawSegment.components(separatedBy: .whitespacesAndNewlines).joined()
-        return URL(string: compact)
+        guard let url = URL(string: compact), isValidOAuthURL(url) else { return nil }
+        return url
     }
 
     private static func extractErrorMessage(from text: String) -> String? {

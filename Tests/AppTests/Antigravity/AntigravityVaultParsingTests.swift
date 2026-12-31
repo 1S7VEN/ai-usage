@@ -235,4 +235,26 @@ struct AntigravityVaultParsingTests {
         #expect(AntigravityVaultService.isLikelySignOutError(UsageError.timeout) == false)
         #expect(AntigravityVaultService.isLikelySignOutError(UsageError.executionFailed("network timeout")) == false)
     }
+
+    @Test
+    func `should extract clean OAuth URL from redrawn PTY output and reject duplicate scope`() throws {
+        let redrawn = """
+        https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=old&scope=https://www.googleapis.com/auth/flexible-api
+        https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=abc.apps.googleusercontent.com&code_challenge=ch123&code_challenge_method=S256&prompt=consent&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fflexible-api&state=st456
+        Copy and paste the URL
+        """
+        let parsed = AntigravityPTYAuthSession.extractOAuthURL(from: redrawn)
+        #expect(parsed != nil)
+        #expect(parsed?.absoluteString.contains("client_id=abc.apps.googleusercontent.com") == true)
+        #expect(AntigravityPTYAuthSession.isValidOAuthURL(parsed!) == true)
+
+        let dupScope = URL(string: "https://accounts.google.com/o/oauth2/auth?client_id=abc&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&scope=a&scope=b&state=st")!
+        #expect(AntigravityPTYAuthSession.isValidOAuthURL(dupScope) == false)
+
+        let dupInText = """
+        https://accounts.google.com/o/oauth2/auth?client_id=abc&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&scope=a&scope=b&state=st
+        Copy and paste the URL
+        """
+        #expect(AntigravityPTYAuthSession.extractOAuthURL(from: dupInText) == nil)
+    }
 }
