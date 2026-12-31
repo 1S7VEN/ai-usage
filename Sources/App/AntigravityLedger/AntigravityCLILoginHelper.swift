@@ -289,6 +289,18 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             self?.readLoop(fd: master)
         }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            for _ in 0..<133 {
+                guard let self else { return }
+                let (stopped, captured) = self.checkCapturedFileState()
+                if stopped { return }
+                if let url = captured {
+                    self.onAuthURL?(url)
+                    return
+                }
+                Thread.sleep(forTimeInterval: 0.15)
+            }
+        }
         return true
     }
 
@@ -332,6 +344,36 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
 
     deinit {
         stop()
+    }
+
+    private func checkCapturedFileState() -> (stopped: Bool, newURL: URL?) {
+        lock.lock()
+        if isStopped || emittedURLFromOpenStub {
+            lock.unlock()
+            return (true, nil)
+        }
+        let file = capturedURLFileURL
+        let prev = emittedURLString
+        lock.unlock()
+
+        guard let file,
+              let raw = try? String(contentsOf: file, encoding: .utf8) else {
+            return (false, nil)
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), Self.isValidOAuthURL(url) else {
+            return (false, nil)
+        }
+
+        lock.lock()
+        defer { lock.unlock() }
+        if isStopped || emittedURLFromOpenStub {
+            return (true, nil)
+        }
+        emittedURLFromOpenStub = true
+        emittedURL = true
+        emittedURLString = url.absoluteString
+        return (false, prev == url.absoluteString ? nil : url)
     }
 
     private func readLoop(fd: Int32) {
