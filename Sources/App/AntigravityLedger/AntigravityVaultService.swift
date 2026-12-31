@@ -314,7 +314,7 @@ public final class AntigravityVaultService {
                     guard let self, self.isAddingAccount else { return }
                     self.pendingAuthURL = url
                     if !self.isSubmittingAuthCode && self.addAccountError == nil {
-                        self.statusMessage = "浏览器已打开：授权后点「Copy to clipboard」，再点下方「粘贴并提交」"
+                        self.statusMessage = "授权链接已就绪：点「复制链接」到任意浏览器登录，或点「打开网页」"
                     }
                 }
             }
@@ -336,7 +336,7 @@ public final class AntigravityVaultService {
                 return
             }
 
-            statusMessage = "正在打开 Google 授权页…"
+            statusMessage = "正在生成 Google 授权链接…"
 
             for _ in 0..<300 {
                 try? await Task.sleep(for: .seconds(1))

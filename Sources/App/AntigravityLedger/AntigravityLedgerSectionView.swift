@@ -19,6 +19,7 @@ struct AntigravityLedgerSectionView: View {
     @State private var editingEmail: String?
     @State private var draftNickname = ""
     @State private var authCodeInput = ""
+    @State private var copiedAuthURL = false
     @AppStorage("com.one7.ai-usage.antigravityLedgerFilter") private var filterRaw = AntigravityLedgerFilter.all.rawValue
     @AppStorage("com.one7.ai-usage.antigravityLedgerSort") private var sortRaw = AntigravityLedgerSort.weeklyFirst.rawValue
 
@@ -74,11 +75,17 @@ struct AntigravityLedgerSectionView: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if vault.pendingAuthURL != nil {
-                    Button("复制链接") {
-                        vault.copyPendingAuthURL()
+                    Button(copiedAuthURL ? "已复制" : "复制链接") {
+                        if vault.copyPendingAuthURL() {
+                            copiedAuthURL = true
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .seconds(2))
+                                copiedAuthURL = false
+                            }
+                        }
                     }
                     .popoverFont(9, weight: .semibold)
-                    .foregroundStyle(theme.accentPrimary)
+                    .foregroundStyle(copiedAuthURL ? theme.statusHealthy : theme.accentPrimary)
                     .buttonStyle(.plain)
                     .help("复制重定向前的原始授权链接，可粘贴到任意其他浏览器登录")
                     Button("打开网页") {
@@ -98,6 +105,7 @@ struct AntigravityLedgerSectionView: View {
                     .buttonStyle(.plain)
                 }
                 Button("取消") {
+                    copiedAuthURL = false
                     if let onCancelAddAccount {
                         onCancelAddAccount()
                     } else {

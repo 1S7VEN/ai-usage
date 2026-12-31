@@ -231,8 +231,17 @@ final class AntigravityPTYAuthSession: @unchecked Sendable {
         proc.standardOutput = slaveHandle
         proc.standardError = slaveHandle
 
+        let fm = FileManager.default
+        let stubBinDir = isolatedHomeURL.appendingPathComponent("bin", isDirectory: true)
+        let stubOpenURL = stubBinDir.appendingPathComponent("open", isDirectory: false)
+        try? fm.createDirectory(at: stubBinDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? "#!/bin/sh\nexit 0\n".write(to: stubOpenURL, atomically: true, encoding: .utf8)
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stubOpenURL.path)
+
         var env = ProcessInfo.processInfo.environment
         AntigravityKeychainVault.applyCLIProxyEnvironment(to: &env)
+        let existingPath = env["PATH"] ?? "/usr/bin:/bin"
+        env["PATH"] = "\(stubBinDir.path):\(existingPath)"
         env["HOME"] = isolatedHomeURL.path
         env["XDG_CONFIG_HOME"] = isolatedHomeURL.appendingPathComponent(".config", isDirectory: true).path
         env["TERM"] = "xterm-256color"
