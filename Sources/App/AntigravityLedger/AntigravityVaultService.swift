@@ -407,6 +407,18 @@ public final class AntigravityVaultService {
         NSWorkspace.shared.open(url)
     }
 
+    @discardableResult
+    public func copyPendingAuthURL() -> Bool {
+        guard let url = pendingAuthURL else { return false }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        let ok = pasteboard.setString(url.absoluteString, forType: .string)
+        if ok {
+            statusMessage = "已复制原始授权链接，可粘贴到任意浏览器登录"
+        }
+        return ok
+    }
+
     public func cancelAddAccountFlow() {
         addAccountTask?.cancel()
         addAccountTask = nil

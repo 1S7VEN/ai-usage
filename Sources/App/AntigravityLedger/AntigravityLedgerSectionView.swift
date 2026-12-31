@@ -74,6 +74,13 @@ struct AntigravityLedgerSectionView: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if vault.pendingAuthURL != nil {
+                    Button("复制链接") {
+                        vault.copyPendingAuthURL()
+                    }
+                    .popoverFont(9, weight: .semibold)
+                    .foregroundStyle(theme.accentPrimary)
+                    .buttonStyle(.plain)
+                    .help("复制重定向前的原始授权链接，可粘贴到任意其他浏览器登录")
                     Button("打开网页") {
                         vault.openPendingAuthURL()
                     }
