@@ -25,16 +25,27 @@ public actor AntigravityKeychainVault {
 
     // MARK: - Active agy CLI slot
 
+    /// Reads only the active email from `~/.gemini/antigravity-cli/antigravity-oauth-token`
+    /// without touching macOS Keychain (zero latency, zero prompts).
+    public nonisolated static func readActiveTokenFileEmail() -> String? {
+        guard let fileData = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8) else {
+            return nil
+        }
+        let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return Self.extractEmail(from: trimmed)
+    }
+
     public func readActiveAgyCredential(matchingEmail: String? = nil) -> String? {
         var candidates: [String] = []
-        if let unified = readGenericPassword(service: Self.agyService, account: Self.agyUnifiedAccount) {
-            let trimmed = unified.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let fileData = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8) {
+            let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 candidates.append(trimmed)
             }
         }
-        if let fileData = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8) {
-            let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let unified = readGenericPassword(service: Self.agyService, account: Self.agyUnifiedAccount) {
+            let trimmed = unified.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 candidates.append(trimmed)
             }

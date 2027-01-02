@@ -257,4 +257,54 @@ struct AntigravityVaultParsingTests {
         """
         #expect(AntigravityPTYAuthSession.extractOAuthURL(from: dupInText) == nil)
     }
+
+    @Test
+    @MainActor
+    func `should update ledger entry using emailOverride and preserve existing planBadge when CLI omits email and tier`() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ai-usage-ledger-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let fileURL = tempDir.appendingPathComponent("antigravity-ledger.json")
+        let ledger = AntigravityAccountLedger(fileURL: fileURL)
+
+        let seedTime = Date(timeIntervalSince1970: 1_800_000_000)
+        ledger.recordVaultUpdate(
+            email: "jcj@example.com",
+            planBadge: "GOOGLE AI PRO",
+            quotas: [
+                AntigravityLedgerQuota(id: "session", title: "会话", percentRemaining: 48),
+                AntigravityLedgerQuota(id: "weekly", title: "每周", percentRemaining: 86),
+            ],
+            capturedAt: seedTime,
+            sourceLabel: "官方 CLI"
+        )
+
+        let laterTime = seedTime.addingTimeInterval(300)
+        let cliSnapshot = UsageSnapshot(
+            providerId: "antigravity",
+            quotas: [
+                UsageQuota(percentRemaining: 83, quotaType: .session, providerId: "antigravity"),
+                UsageQuota(percentRemaining: 95, quotaType: .weekly, providerId: "antigravity"),
+            ],
+            capturedAt: laterTime,
+            accountEmail: nil,
+            accountTier: nil
+        )
+
+        ledger.record(
+            snapshot: cliSnapshot,
+            sourceLabel: "官方 CLI",
+            emailOverride: "jcj@example.com",
+            planBadgeOverride: nil
+        )
+
+        let entry = ledger.entries.first { $0.email == "jcj@example.com" }
+        #expect(entry != nil)
+        #expect(entry?.planBadge == "GOOGLE AI PRO")
+        #expect(entry?.sessionRemaining(at: laterTime) == 83)
+        #expect(entry?.weeklyRemaining(at: laterTime) == 95)
+        #expect(ledger.activeEmail == "jcj@example.com")
+    }
 }

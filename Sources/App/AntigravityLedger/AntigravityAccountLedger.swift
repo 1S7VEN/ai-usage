@@ -144,10 +144,19 @@ public final class AntigravityAccountLedger {
 
     /// Records the latest non-secret snapshot for an Antigravity account identified by email,
     /// or under a shared CLI slot when answered via `agy usage --json` without an email.
-    public func record(snapshot: UsageSnapshot, sourceLabel: String?) {
+    public func record(
+        snapshot: UsageSnapshot,
+        sourceLabel: String?,
+        emailOverride: String? = nil,
+        planBadgeOverride: String? = nil
+    ) {
         guard snapshot.providerId == "antigravity" else { return }
-        let trimmedEmail = snapshot.accountEmail?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasEmail = trimmedEmail.map { !$0.isEmpty } ?? false
+        let snapshotEmail = snapshot.accountEmail?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let overrideEmail = emailOverride?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedEmail: String? = (snapshotEmail?.isEmpty == false)
+            ? snapshotEmail
+            : ((overrideEmail?.isEmpty == false) ? overrideEmail : nil)
+        let hasEmail = trimmedEmail != nil
         let isCLISource = sourceLabel?.localizedCaseInsensitiveContains("cli") == true
         let allowCLISlot = entries.isEmpty || entries.contains(where: { $0.id == "cli-active" })
         let isCLIFallback = !hasEmail && isCLISource && !snapshot.quotas.isEmpty && allowCLISlot
@@ -176,7 +185,7 @@ public final class AntigravityAccountLedger {
             let updated = AntigravityLedgerEntry(
                 email: rawEmail,
                 nickname: resolvedNickname,
-                planBadge: plan,
+                planBadge: plan ?? planBadgeOverride ?? existing.planBadge,
                 quotas: mappedQuotas,
                 capturedAt: snapshot.capturedAt,
                 sourceLabel: sourceLabel
@@ -189,7 +198,7 @@ public final class AntigravityAccountLedger {
             let created = AntigravityLedgerEntry(
                 email: rawEmail,
                 nickname: isCLIFallback ? "CLI 当前账号" : "",
-                planBadge: plan,
+                planBadge: plan ?? planBadgeOverride,
                 quotas: mappedQuotas,
                 capturedAt: snapshot.capturedAt,
                 sourceLabel: sourceLabel

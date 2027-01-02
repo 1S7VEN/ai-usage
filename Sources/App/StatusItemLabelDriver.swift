@@ -46,6 +46,10 @@ final class StatusItemLabelDriver {
     private var lastLedgerEmail: String?
     private var lastLedgerCapturedAt: Date?
     private var lastSignOutRefreshedEmail: String?
+    private var agyAuthWatcher: DispatchSourceFileSystemObject?
+    private var agyAuthWatchFD: Int32 = -1
+    private var agyAuthDebounceTask: Task<Void, Never>?
+    private var lastObservedTokenFileEmail: String?
 
     /// Coalesces renders into actual button writes: at most one per
     /// `minimumWriteInterval`, plus the trailing flush. Everything the pixels
@@ -130,6 +134,7 @@ final class StatusItemLabelDriver {
         labelSync = sync
         sync.start()
         startBlinkLifecycle()
+        startAgyAuthDirectoryWatcher()
 
         // Nothing observable feeds `LabelContent.isDarkAppearance`; the menu
         // bar turns light or dark on a system change and, on macOS 26, when
@@ -145,26 +150,122 @@ final class StatusItemLabelDriver {
         }
     }
 
+    private func startAgyAuthDirectoryWatcher() {
+        guard agyAuthWatcher == nil else { return }
+        lastObservedTokenFileEmail = AntigravityKeychainVault.readActiveTokenFileEmail()
+            ?? AntigravityAccountLedger.shared.activeEmail
+
+        let cliDir = AntigravityKeychainVault.agyTokenFileURL.deletingLastPathComponent()
+        guard FileManager.default.fileExists(atPath: cliDir.path) else { return }
+        let fd = open(cliDir.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        agyAuthWatchFD = fd
+
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd,
+            eventMask: [.write, .delete, .rename],
+            queue: .main
+        )
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                self?.scheduleAgyAuthChangeCheck()
+            }
+        }
+        source.setCancelHandler { [fd] in
+            Darwin.close(fd)
+        }
+        agyAuthWatcher = source
+        source.resume()
+    }
+
+    private func scheduleAgyAuthChangeCheck() {
+        agyAuthDebounceTask?.cancel()
+        agyAuthDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard let self, !Task.isCancelled else { return }
+            self.handleAgyAuthDirectoryChange()
+        }
+    }
+
+    private func handleAgyAuthDirectoryChange() {
+        let currentFileEmail = AntigravityKeychainVault.readActiveTokenFileEmail()
+        let previousEmail = lastObservedTokenFileEmail
+            ?? lastLedgerEmail
+            ?? AntigravityAccountLedger.shared.activeEmail
+        let prevKey = previousEmail?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let currKey = currentFileEmail?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard prevKey != currKey else { return }
+
+        lastObservedTokenFileEmail = currentFileEmail
+        let configuredAgyPath = monitor.login(id: "antigravity")
+            .flatMap { monitor.product(of: $0)?.configuration.cliPath }
+
+        let isSignOut = (currKey == nil)
+        if let departedEmail = AntigravityVaultService.departedEmailToRefresh(
+            previousEmail: previousEmail,
+            newEmail: currentFileEmail,
+            isSignOutError: isSignOut,
+            alreadyRefreshedEmail: isSignOut ? lastSignOutRefreshedEmail : nil
+        ) {
+            if isSignOut {
+                lastSignOutRefreshedEmail = departedEmail.lowercased()
+            } else {
+                lastSignOutRefreshedEmail = nil
+            }
+            Task { @MainActor in
+                await AntigravityVaultService.shared.refreshDepartedAccountIfNeeded(
+                    email: departedEmail,
+                    configuredAgyPath: configuredAgyPath
+                )
+            }
+        } else if !isSignOut {
+            lastSignOutRefreshedEmail = nil
+        }
+
+        if currKey != nil {
+            Task { @MainActor in
+                await monitor.refresh(providerId: "antigravity", kind: .interactive)
+            }
+        }
+    }
+
     private func currentLabelContent() -> LabelContent {
         if let ag = monitor.login(id: "antigravity") {
             let agError = ag.lastError
             let configuredAgyPath = monitor.product(of: ag)?.configuration.cliPath
             if let agSnapshot = monitor.usage(of: ag), agError == nil {
-                if agSnapshot.accountEmail != lastLedgerEmail || agSnapshot.capturedAt != lastLedgerCapturedAt {
+                let resolvedEmail = agSnapshot.accountEmail ?? AntigravityKeychainVault.readActiveTokenFileEmail()
+                if resolvedEmail != lastLedgerEmail || agSnapshot.capturedAt != lastLedgerCapturedAt {
                     let previousEmail = lastLedgerEmail ?? AntigravityAccountLedger.shared.activeEmail
                     let departedEmail = AntigravityVaultService.departedEmailToRefresh(
                         previousEmail: previousEmail,
-                        newEmail: agSnapshot.accountEmail,
+                        newEmail: resolvedEmail,
                         isSignOutError: false,
                         alreadyRefreshedEmail: nil
                     )
-                    lastLedgerEmail = agSnapshot.accountEmail
+                    lastLedgerEmail = resolvedEmail
                     lastLedgerCapturedAt = agSnapshot.capturedAt
+                    if let resolvedEmail, !resolvedEmail.isEmpty {
+                        lastObservedTokenFileEmail = resolvedEmail
+                    }
                     lastSignOutRefreshedEmail = nil
                     let agSource = ag.answeredByLabel
                     Task { @MainActor in
-                        AntigravityAccountLedger.shared.record(snapshot: agSnapshot, sourceLabel: agSource)
-                        if let email = agSnapshot.accountEmail, !email.isEmpty {
+                        var finalEmail = resolvedEmail
+                        var planBadge: String?
+                        if let rawActive = await AntigravityKeychainVault.shared.readActiveAgyCredential() {
+                            if finalEmail == nil || finalEmail?.isEmpty == true {
+                                finalEmail = AntigravityKeychainVault.extractEmail(from: rawActive)
+                            }
+                            planBadge = AntigravityKeychainVault.extractPlanBadge(from: rawActive)
+                        }
+                        AntigravityAccountLedger.shared.record(
+                            snapshot: agSnapshot,
+                            sourceLabel: agSource,
+                            emailOverride: finalEmail,
+                            planBadgeOverride: planBadge
+                        )
+                        if let email = finalEmail, !email.isEmpty {
                             await AntigravityVaultService.shared.captureCurrentActive(email: email)
                         }
                         if let departedEmail {

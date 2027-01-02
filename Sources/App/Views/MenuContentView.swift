@@ -1717,8 +1717,13 @@ struct MenuContentView: View {
     }
 
     private func recordAndCaptureAntigravityLedger(snapshot: UsageSnapshot, sourceLabel: String?) {
-        AntigravityAccountLedger.shared.record(snapshot: snapshot, sourceLabel: sourceLabel)
-        if let email = snapshot.accountEmail, !email.isEmpty {
+        let resolvedEmail = snapshot.accountEmail ?? AntigravityKeychainVault.readActiveTokenFileEmail()
+        AntigravityAccountLedger.shared.record(
+            snapshot: snapshot,
+            sourceLabel: sourceLabel,
+            emailOverride: resolvedEmail
+        )
+        if let email = resolvedEmail, !email.isEmpty {
             Task {
                 await AntigravityVaultService.shared.captureCurrentActive(email: email)
             }
