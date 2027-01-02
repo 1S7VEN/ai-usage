@@ -1,6 +1,6 @@
 [package]
 name = "ai-usage-windows"
-version = "1.4.0"
+version = "1.5.0"
 description = "AI用量 Windows 版（官方 CLI 合规多账号与 Codex 配额监控）"
 authors = ["1S7VEN"]
 edition = "2021"

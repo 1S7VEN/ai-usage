@@ -98,7 +98,7 @@ async function doCheckRelease() {
     releaseCheck = await invoke<ReleaseCheckResult>("check_latest_release");
   } catch (err) {
     releaseCheck = {
-      currentVersion: "1.4.0",
+      currentVersion: "1.5.0",
       hasUpdate: false,
       htmlUrl: "https://github.com/1S7VEN/ai-usage/releases",
       error: String(err),
@@ -416,7 +416,7 @@ function renderSettings(): string {
           <span class="email">${tr("版本更新", "Updates")}</span>
           <span class="badge ${rcCls}">${rcBadge}</span>
         </div>
-        <span class="meta" style="margin:0">v${esc(rc?.currentVersion || "1.4.0")}</span>
+        <span class="meta" style="margin:0">v${esc(rc?.currentVersion || "1.5.0")}</span>
       </div>
       <div class="meta" style="margin-top:6px">
         ${rc?.error
