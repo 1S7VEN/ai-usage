@@ -135,6 +135,8 @@ pub struct CodexHistoryView {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
+    #[serde(default = "default_language")]
+    pub language: String, // "system" | "zh" | "en"
     #[serde(default = "default_mode")]
     pub mode: String, // "local" | "remote"
     #[serde(default = "default_remote_url")]
@@ -153,6 +155,9 @@ pub struct AppSettings {
     pub ledger_filter: String, // "all" | "available" | "depleted"
 }
 
+fn default_language() -> String {
+    "system".to_string()
+}
 fn default_mode() -> String {
     "local".to_string()
 }
@@ -172,6 +177,7 @@ fn default_filter() -> String {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            language: default_language(),
             mode: default_mode(),
             remote_url: default_remote_url(),
             agy_path: String::new(),

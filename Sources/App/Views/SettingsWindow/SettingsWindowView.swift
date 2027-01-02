@@ -26,6 +26,7 @@ struct SettingsWindowView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var selection: SettingsSection = .general
     @State private var searchText = ""
+    @State private var lang = AppLanguage.shared
 
     var body: some View {
         ZStack {
@@ -136,7 +137,7 @@ struct SettingsWindowView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(theme.textTertiary)
 
-            TextField("搜索设置…", text: $searchText)
+            TextField(lang.t("搜索设置…", "Search settings…"), text: $searchText)
                 .textFieldStyle(.plain)
                 .font(theme.font(size: 12, weight: .medium))
                 .foregroundStyle(theme.textPrimary)

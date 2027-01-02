@@ -50,6 +50,7 @@ struct MenuContentView: View {
     /// folding this into its identity starts every open at the top.
     @State private var openCount = 0
     @State private var settings = AppSettings.shared
+    @State private var lang = AppLanguage.shared
     @State private var hasRequestedNotificationPermission = false
     @State private var pillsOverflow = false
     @State private var pillsContentWidth: CGFloat = 0
@@ -482,7 +483,7 @@ struct MenuContentView: View {
     }
 
     private var headerSubtitle: String {
-        theme.tagline ?? "AI 配额与用量监控"
+        theme.tagline ?? lang.t("AI 配额与用量监控", "AI Quota & Usage Monitor")
     }
 
     /// What the header pill says — the monitor's word for the selected tab.
@@ -744,7 +745,7 @@ struct MenuContentView: View {
         }
         return VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Text("GPT 账号").font(.headline)
+                Text(lang.t("GPT 账号", "GPT Accounts")).font(.headline)
                 Spacer()
                 Button {
                     SettingsRoute.shared.targetProvider = "codex"
@@ -756,7 +757,7 @@ struct MenuContentView: View {
             }
             if history.storageError { Text("历史用量读写失败").foregroundStyle(.orange) }
             if !saved.isEmpty {
-                Text("历史快照 · 非实时").font(.caption).foregroundStyle(.secondary)
+                Text(lang.t("历史快照 · 非实时", "History · Not live")).font(.caption).foregroundStyle(.secondary)
                 ForEach(saved) { entry in
                     let login = tab.logins.first { $0.id == entry.login }
                     VStack(alignment: .leading, spacing: 4) {
@@ -766,10 +767,10 @@ struct MenuContentView: View {
                             Spacer()
                             if pendingRemoval == entry.id {
                                 HStack(spacing: 6) {
-                                    Button("取消") { pendingRemoval = nil }
+                                    Button(lang.t("取消", "Cancel")) { pendingRemoval = nil }
                                         .buttonStyle(.plain)
                                         .foregroundStyle(.secondary)
-                                    Button("确认删除") {
+                                    Button(lang.t("确认删除", "Confirm")) {
                                         history.remove(id: entry.id)
                                         pendingRemoval = nil
                                     }
@@ -1767,7 +1768,7 @@ struct MenuContentView: View {
             if let dashboardURL = selectedLogin.flatMap(monitor.dashboardURL(of:)) {
                 WrappedActionButton(
                     icon: "safari.fill",
-                    label: "控制台",
+                    label: lang.t("控制台", "Dashboard"),
                     gradient: theme.accentGradient
                 ) {
                     NSWorkspace.shared.open(dashboardURL)
@@ -1779,7 +1780,7 @@ struct MenuContentView: View {
             // Refresh Button — always here, a ? block in the header or not.
             WrappedActionButton(
                 icon: isCurrentlyRefreshing ? "arrow.trianglehead.2.counterclockwise.rotate.90" : "arrow.clockwise",
-                label: isCurrentlyRefreshing ? "同步中" : "刷新",
+                label: isCurrentlyRefreshing ? lang.t("同步中", "Syncing") : lang.t("刷新", "Refresh"),
                 gradient: theme.accentGradient,
                 isLoading: isCurrentlyRefreshing,
                 action: refreshNow
@@ -1790,7 +1791,7 @@ struct MenuContentView: View {
             // Copy All Usage Button
             WrappedActionButton(
                 icon: copiedUsageFeedback ? "checkmark" : "doc.on.doc",
-                label: copiedUsageFeedback ? "已复制" : "复制",
+                label: copiedUsageFeedback ? lang.t("已复制", "Copied") : lang.t("复制", "Copy"),
                 gradient: theme.accentGradient,
                 action: copyAllUsageSummary
             )
@@ -2092,7 +2093,7 @@ struct AllProvidersPill: View {
     let action: () -> Void
 
     var body: some View {
-        ProviderPill(providerId: "all", providerName: "总览", isSelected: isSelected, hasData: true,
+        ProviderPill(providerId: "all", providerName: AppLanguage.shared.t("总览", "Overview"), isSelected: isSelected, hasData: true,
                      symbol: "square.grid.2x2.fill", action: action)
     }
 }
@@ -2115,7 +2116,7 @@ struct LeaderboardPill: View {
     let action: () -> Void
 
     var body: some View {
-        ProviderPill(providerId: "leaderboard", providerName: "排行榜", isSelected: isSelected, hasData: true,
+        ProviderPill(providerId: "leaderboard", providerName: AppLanguage.shared.t("排行榜", "Leaderboard"), isSelected: isSelected, hasData: true,
                      symbol: "trophy.fill", action: action)
     }
 }

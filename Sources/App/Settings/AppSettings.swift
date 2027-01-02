@@ -610,3 +610,57 @@ public final class AppSettings {
 extension Notification.Name {
     static let betaUpdatesSettingChanged = Notification.Name("betaUpdatesSettingChanged")
 }
+
+
+// MARK: - App Language (zh-Hans / en / system)
+
+public enum AppLanguageMode: String, CaseIterable, Identifiable, Sendable {
+    case system
+    case zh
+    case en
+
+    public var id: String { rawValue }
+
+    @MainActor public var label: String {
+        switch self {
+        case .system: AppLanguage.shared.isEnglish ? "System" : "跟随系统"
+        case .zh: "简体中文"
+        case .en: "English"
+        }
+    }
+}
+
+@MainActor
+@Observable
+public final class AppLanguage {
+    public static let shared = AppLanguage()
+    private static let storageKey = "com.one7.ai-usage.language"
+
+    public var mode: AppLanguageMode {
+        didSet {
+            UserDefaults.standard.set(mode.rawValue, forKey: Self.storageKey)
+        }
+    }
+
+    public init() {
+        let raw = UserDefaults.standard.string(forKey: Self.storageKey) ?? "system"
+        self.mode = AppLanguageMode(rawValue: raw) ?? .system
+    }
+
+    public var isEnglish: Bool {
+        switch mode {
+        case .en: true
+        case .zh: false
+        case .system:
+            !(Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") ?? true)
+        }
+    }
+
+    public func t(_ zh: String, _ en: String) -> String {
+        isEnglish ? en : zh
+    }
+
+    public func toggleQuick() {
+        mode = isEnglish ? .zh : .en
+    }
+}

@@ -2,9 +2,10 @@ import SwiftUI
 import DataSources
 import Diagnostics
 
-/// About pane: version info and project links.
+/// About pane: version info and project links (zh-Hans / en).
 struct AboutPane: View {
     @Environment(\.appTheme) private var theme
+    @State private var lang = AppLanguage.shared
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -16,8 +17,8 @@ struct AboutPane: View {
 
     var body: some View {
         SettingsPane(
-            title: "关于 AI用量",
-            subtitle: "版本 \(appVersion) (\(appBuild))"
+            title: lang.t("关于 AI用量", "About AI Usage"),
+            subtitle: lang.t("版本 \(appVersion) (\(appBuild))", "Version \(appVersion) (\(appBuild))")
         ) {
             VStack(spacing: 14) {
                 Image("AppLogo")
@@ -28,11 +29,11 @@ struct AboutPane: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                 VStack(spacing: 4) {
-                    Text("AI用量")
+                    Text(lang.t("AI用量", "AI Usage"))
                         .font(theme.font(size: 20, weight: .bold))
                         .foregroundStyle(theme.textPrimary)
 
-                    Text("一站式 macOS 菜单栏 AI 额度与用量监控")
+                    Text(lang.t("开源跨平台 AI 额度与用量监控（macOS / Windows）", "Open-source AI quota and usage monitor (macOS / Windows)"))
                         .font(theme.font(size: 12, weight: .medium))
                         .foregroundStyle(theme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -43,7 +44,7 @@ struct AboutPane: View {
                         Image(systemName: "link")
                             .font(.system(size: 11, weight: .semibold))
 
-                        Text("查看 GitHub 仓库")
+                        Text(lang.t("查看 GitHub 仓库", "View GitHub Repository"))
                             .font(theme.font(size: 11, weight: .semibold))
 
                         Image(systemName: "arrow.up.right")
@@ -56,7 +57,7 @@ struct AboutPane: View {
                 }
                 .buttonStyle(.plain)
 
-                Text("基于 tddworks/ClaudeBar (Apache-2.0) 定制")
+                Text(lang.t("基于 tddworks/ClaudeBar (Apache-2.0) 定制", "Based on tddworks/ClaudeBar (Apache-2.0)"))
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             }

@@ -316,7 +316,7 @@ struct LocalAPIRouter: Sendable {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>AI用量 看板</title>
+<title>AI Usage · AI用量</title>
 <style>
   :root {
     --bg: #0c121e;
@@ -341,6 +341,7 @@ struct LocalAPIRouter: Sendable {
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
   .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.2px; }
   .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
   .btn {
     border: 1px solid var(--card-border); background: var(--pill); color: var(--text);
     border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer;
@@ -392,21 +393,27 @@ struct LocalAPIRouter: Sendable {
 <div class="wrap">
   <header>
     <div class="brand">
-      <h1>AI用量 看板</h1>
-      <p id="subtitle">只读 LocalAPI · v{{VERSION}} · 正在同步…</p>
+      <h1 id="title">AI用量 看板</h1>
+      <p id="subtitle">Read-only LocalAPI · v{{VERSION}}</p>
     </div>
-    <button class="btn" id="refreshBtn">立即刷新</button>
+    <div class="header-actions">
+      <button class="btn" id="langBtn">EN</button>
+      <button class="btn" id="refreshBtn">Refresh</button>
+    </div>
   </header>
   <nav class="tabs">
-    <button class="tab active" data-tab="overview">总览</button>
+    <button class="tab active" data-tab="overview" id="tabOverview">总览</button>
     <button class="tab" data-tab="codex">Codex</button>
     <button class="tab" data-tab="antigravity">Antigravity</button>
   </nav>
-  <main id="content"><div class="card empty">正在读取 /ledger …</div></main>
+  <main id="content"><div class="card empty">Loading /ledger …</div></main>
 </div>
 <script>
 (() => {
   const MIN_USABLE = 3.0;
+  const savedLang = localStorage.getItem('ai-usage-lang');
+  let isEn = savedLang ? savedLang === 'en' : !(navigator.language || 'zh').toLowerCase().startsWith('zh');
+  const t = (zh, en) => isEn ? en : zh;
   let state = { data: null, tab: 'overview', filter: 'all', sort: 'weekly' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const color = p => p < 15 ? '#f87171' : (p < 40 ? '#fbbf24' : '#34d399');
@@ -414,21 +421,21 @@ struct LocalAPIRouter: Sendable {
     if (!iso) return '';
     const diff = Date.parse(iso) - Date.now();
     if (!Number.isFinite(diff)) return '';
-    if (diff <= 0) return '已重置';
+    if (diff <= 0) return t('已重置', 'Reset');
     const m = Math.floor(diff / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
-    if (d > 0) return `距重置 ${d} 天 ${h % 24} 小时`;
-    if (h > 0) return `距重置 ${h} 小时 ${m % 60} 分`;
-    return `距重置 ${Math.max(1, m)} 分`;
+    if (d > 0) return isEn ? `Resets in ${d}d ${h % 24}h` : `距重置 ${d} 天 ${h % 24} 小时`;
+    if (h > 0) return isEn ? `Resets in ${h}h ${m % 60}m` : `距重置 ${h} 小时 ${m % 60} 分`;
+    return isEn ? `Resets in ${Math.max(1, m)}m` : `距重置 ${Math.max(1, m)} 分`;
   }
   function fmtAgo(iso) {
     if (!iso) return '';
     const diff = Math.max(0, Date.now() - Date.parse(iso));
     if (!Number.isFinite(diff)) return '';
     const m = Math.floor(diff / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
-    if (d > 0) return `${d} 天前`;
-    if (h > 0) return `${h} 小时前`;
-    if (m > 0) return `${m} 分钟前`;
-    return '刚刚';
+    if (d > 0) return isEn ? `${d}d ago` : `${d} 天前`;
+    if (h > 0) return isEn ? `${h}h ago` : `${h} 小时前`;
+    if (m > 0) return isEn ? `${m}m ago` : `${m} 分钟前`;
+    return t('刚刚', 'Just now');
   }
   function effPct(q) {
     if (q.resetsAt && Date.parse(q.resetsAt) <= Date.now()) return 100;
@@ -447,6 +454,12 @@ struct LocalAPIRouter: Sendable {
     const q = (entry.quotas || []).find(x => x.id === id);
     return q ? effPct(q) : -1;
   }
+  function quotaTitle(q) {
+    const id = q.id || q.key || '';
+    if (id === 'session') return t('会话', 'Session');
+    if (id === 'weekly') return t('每周', 'Weekly');
+    return q.title || q.name || q.label || id;
+  }
   function metricBox(title, pct, sub) {
     const p = Math.max(0, Math.min(100, Math.round(pct * 10) / 10));
     const c = color(p);
@@ -456,9 +469,23 @@ struct LocalAPIRouter: Sendable {
       ${sub ? `<div class="metric-sub">${esc(sub)}</div>` : ''}
     </div>`;
   }
+  function renderChrome() {
+    document.getElementById('title').textContent = t('AI用量 看板', 'AI Usage Dashboard');
+    document.getElementById('langBtn').textContent = isEn ? '中' : 'EN';
+    document.getElementById('refreshBtn').textContent = t('立即刷新', 'Refresh');
+    document.getElementById('tabOverview').textContent = t('总览', 'Overview');
+    const sub = document.getElementById('subtitle');
+    if (state.data) {
+      sub.textContent = isEn
+        ? `Read-only LocalAPI · v{{VERSION}} · Updated ${fmtAgo(state.data.updatedAt)} · Auto 60s`
+        : `只读 LocalAPI · v{{VERSION}} · 更新于 ${fmtAgo(state.data.updatedAt)} · 每 60s 自动刷新`;
+    } else {
+      sub.textContent = isEn ? 'Read-only LocalAPI · v{{VERSION}} · Syncing…' : '只读 LocalAPI · v{{VERSION}} · 正在同步…';
+    }
+  }
   function renderOverview(d) {
     const providers = d.providers || [];
-    if (!providers.length) return `<div class="card empty">暂无在线 Provider 数据</div>`;
+    if (!providers.length) return `<div class="card empty">${t('暂无在线 Provider 数据', 'No active providers')}</div>`;
     return providers.map(p => {
       const login = (p.logins || [])[0];
       if (!login) return '';
@@ -470,7 +497,7 @@ struct LocalAPIRouter: Sendable {
           <strong>${esc(p.name)}</strong>
           <span class="badge ${cls}">${esc(st.toUpperCase())}</span>
         </div>
-        <div class="grid">${qs.map(q => metricBox(q.name || q.key, q.percentLeft ?? 0, fmtCountdown(q.resetsAt))).join('')}</div>
+        <div class="grid">${qs.map(q => metricBox(quotaTitle(q), q.percentLeft ?? 0, fmtCountdown(q.resetsAt))).join('')}</div>
         ${login.email ? `<div class="meta">${esc(login.email)}</div>` : ''}
       </section>`;
     }).join('');
@@ -481,22 +508,22 @@ struct LocalAPIRouter: Sendable {
     let html = '';
     if (prov && (prov.logins || []).length) {
       html += prov.logins.map(l => `<section class="card">
-        <div class="row"><span class="email">${esc(l.email || l.name)}</span><span class="badge active">实时</span></div>
-        <div class="grid">${(l.quotas || []).map(q => metricBox(q.name || q.key, q.percentLeft ?? 0, fmtCountdown(q.resetsAt))).join('')}</div>
+        <div class="row"><span class="email">${esc(l.email || l.name)}</span><span class="badge active">${t('实时', 'LIVE')}</span></div>
+        <div class="grid">${(l.quotas || []).map(q => metricBox(quotaTitle(q), q.percentLeft ?? 0, fmtCountdown(q.resetsAt))).join('')}</div>
       </section>`).join('');
     }
     if (hist.length) {
-      html += `<div class="meta" style="margin:8px 4px">历史快照（非实时 · ${hist.length}）</div>`;
+      html += `<div class="meta" style="margin:8px 4px">${t(`历史快照（非实时 · ${hist.length}）`, `History Snapshots (Not Live · ${hist.length})`)}</div>`;
       html += hist.map(h => `<section class="card">
         <div class="row">
           <span class="email">${esc(h.email)}</span>
           ${h.plan ? `<span class="badge">${esc(h.plan)}</span>` : ''}
         </div>
         <div class="grid">${(h.windows || []).map(w => metricBox(w.label, w.remaining, fmtCountdown(w.reset))).join('')}</div>
-        <div class="meta">更新于 ${esc(fmtAgo(h.date))}</div>
+        <div class="meta">${t('更新于 ', 'Updated ')}${esc(fmtAgo(h.date))}</div>
       </section>`).join('');
     }
-    return html || `<div class="card empty">暂无 Codex 数据</div>`;
+    return html || `<div class="card empty">${t('暂无 Codex 数据', 'No Codex data')}</div>`;
   }
   function renderAntigravity(d) {
     const ledger = d.antigravityLedger || { entries: [] };
@@ -518,17 +545,17 @@ struct LocalAPIRouter: Sendable {
     }
     let html = `<div class="toolbar">
       <div class="chips">
-        <button class="chip ${state.filter==='all'?'active':''}" data-filter="all">全部 ${all.length}</button>
-        <button class="chip ${state.filter==='avail'?'active':''}" data-filter="avail">可用 ${availCount}</button>
-        <button class="chip ${state.filter==='unavail'?'active':''}" data-filter="unavail">不可用 ${unavailCount}</button>
+        <button class="chip ${state.filter==='all'?'active':''}" data-filter="all">${t('全部', 'All')} ${all.length}</button>
+        <button class="chip ${state.filter==='avail'?'active':''}" data-filter="avail">${t('可用', 'Ready')} ${availCount}</button>
+        <button class="chip ${state.filter==='unavail'?'active':''}" data-filter="unavail">${t('不可用', 'Unavailable')} ${unavailCount}</button>
       </div>
       <select id="sortSelect">
-        <option value="weekly" ${state.sort==='weekly'?'selected':''}>每周优先</option>
-        <option value="session" ${state.sort==='session'?'selected':''}>会话优先</option>
-        <option value="manual" ${state.sort==='manual'?'selected':''}>手动顺序</option>
+        <option value="weekly" ${state.sort==='weekly'?'selected':''}>${t('每周优先', 'Weekly first')}</option>
+        <option value="session" ${state.sort==='session'?'selected':''}>${t('会话优先', 'Session first')}</option>
+        <option value="manual" ${state.sort==='manual'?'selected':''}>${t('手动顺序', 'Manual')}</option>
       </select>
     </div>`;
-    if (!list.length) return html + `<div class="card empty">当前筛选下无账号</div>`;
+    if (!list.length) return html + `<div class="card empty">${t('当前筛选下无账号', 'No accounts match filter')}</div>`;
     html += list.map(e => {
       const isCur = e.email && e.email.toLowerCase() === active;
       const avail = isAvailable(e);
@@ -538,17 +565,18 @@ struct LocalAPIRouter: Sendable {
           <div style="display:flex;align-items:center;gap:6px;min-width:0">
             <span class="email">${esc(e.nickname || e.email)}</span>
             ${e.planBadge ? `<span class="badge">${esc(e.planBadge)}</span>` : ''}
-            ${isCur ? `<span class="badge active">当前</span>` : ''}
-            ${!avail ? `<span class="badge crit">不可用</span>` : ''}
+            ${isCur ? `<span class="badge active">${t('当前', 'ACTIVE')}</span>` : ''}
+            ${!avail ? `<span class="badge crit">${t('不可用', 'LOW')}</span>` : ''}
           </div>
           <span class="meta" style="margin:0">${esc(fmtAgo(e.capturedAt))}</span>
         </div>
-        <div class="grid">${qs.map(q => metricBox(q.title || q.id, effPct(q), fmtCountdown(q.resetsAt))).join('')}</div>
+        <div class="grid">${qs.map(q => metricBox(quotaTitle(q), effPct(q), fmtCountdown(q.resetsAt))).join('')}</div>
       </section>`;
     }).join('');
     return html;
   }
   function render() {
+    renderChrome();
     const el = document.getElementById('content');
     if (!state.data) return;
     if (state.tab === 'overview') el.innerHTML = renderOverview(state.data);
@@ -559,16 +587,14 @@ struct LocalAPIRouter: Sendable {
     if (sel) sel.onchange = () => { state.sort = sel.value; render(); };
   }
   async function load() {
-    const sub = document.getElementById('subtitle');
     try {
       const res = await fetch('/ledger', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       state.data = await res.json();
-      sub.textContent = `只读 LocalAPI · v{{VERSION}} · 更新于 ${fmtAgo(state.data.updatedAt)} · 每 60s 自动刷新`;
       render();
     } catch (err) {
-      sub.textContent = '读取失败';
-      document.getElementById('content').innerHTML = `<div class="card err">无法读取 /ledger：${esc(err.message)}</div>`;
+      document.getElementById('subtitle').textContent = t('读取失败', 'Fetch failed');
+      document.getElementById('content').innerHTML = `<div class="card err">${t('无法读取 /ledger：', 'Failed to load /ledger: ')}${esc(err.message)}</div>`;
     }
   }
   document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
@@ -577,7 +603,13 @@ struct LocalAPIRouter: Sendable {
     state.tab = btn.dataset.tab;
     render();
   });
+  document.getElementById('langBtn').onclick = () => {
+    isEn = !isEn;
+    localStorage.setItem('ai-usage-lang', isEn ? 'en' : 'zh');
+    render();
+  };
   document.getElementById('refreshBtn').onclick = load;
+  renderChrome();
   load();
   setInterval(load, 60000);
 })();

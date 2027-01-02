@@ -23,6 +23,24 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    @MainActor var localizedTitle: String {
+        let en = AppLanguage.shared.isEnglish
+        switch self {
+        case .general: return en ? "General" : "通用"
+        case .appearance: return en ? "Appearance" : "外观"
+        case .menuBar: return en ? "Menu Bar" : "菜单栏"
+        case .providers: return en ? "Providers" : "服务商"
+        case .syncAlerts: return en ? "Sync & Alerts" : "同步与提醒"
+        case .hooks: return "Hooks"
+        case .localAPI: return en ? "Local API" : "本地 API"
+        case .notify: return en ? "Notifications" : "推送通知"
+        case .leaderboard: return en ? "Leaderboard" : "排行榜"
+        case .updates: return en ? "Updates" : "更新"
+        case .logs: return en ? "Logs" : "日志"
+        case .about: return en ? "About" : "关于"
+        }
+    }
+
     var title: String {
         switch self {
         case .general: "通用"
@@ -94,6 +112,15 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
     case system
 
     var id: String { rawValue }
+
+    @MainActor var localizedTitle: String {
+        let en = AppLanguage.shared.isEnglish
+        switch self {
+        case .app: return en ? "APP" : "应用"
+        case .monitoring: return en ? "MONITORING" : "监控"
+        case .system: return en ? "SYSTEM" : "系统"
+        }
+    }
 
     var title: String {
         switch self {

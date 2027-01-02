@@ -4,32 +4,34 @@ import DataSources
 import Providers
 import LocalAPI
 
-/// Local API pane: the one switch for the localhost-only read-only API and
-/// MCP server, and the lines to copy while it is on — the `claude mcp add`
-/// command and two curls. The toggle saves `api.enabled` and posts
-/// `.localAPISettingsChanged`, so the app starts/stops the server the same
-/// way it does the hook server's.
+/// Local API pane: the one switch for the localhost-only read-only API,
+/// web dashboard (`/dashboard`), and MCP server.
 struct LocalAPIPane: View {
     @Environment(\.appTheme) private var theme
     @State private var settings = AppSettings.shared
+    @State private var lang = AppLanguage.shared
 
     @State private var apiEnabled: Bool = false
-    /// The port the server answers on — the port file's word (the server
-    /// wrote the real number there), or the default before it ever ran.
     @State private var port: Int = Int(LocalAPI.defaultPort)
 
     var body: some View {
         SettingsPane(
-            title: "本地 API",
-            subtitle: "在本机提供只读配额查询接口，供 Agent 与启动器调用。"
+            title: lang.t("本地 API", "Local API"),
+            subtitle: lang.t(
+                "在本机提供只读配额接口、网页看板与 MCP 服务。",
+                "Localhost-only read-only quota API, web dashboard, and MCP server."
+            )
         ) {
             SettingsCard {
                 SettingsRow(
-                    title: "本地 API 与 MCP",
-                    subtitle: "仅监听 127.0.0.1 提供配额状态，数据不会离开本机，也无法通过接口修改任何配置。"
+                    title: lang.t("本地 API 与 MCP", "Local API & MCP"),
+                    subtitle: lang.t(
+                        "仅监听 127.0.0.1 提供只读数据，不会离开本机，也无法通过接口修改任何配置。",
+                        "Listens on 127.0.0.1 only. Read-only data never leaves this Mac."
+                    )
                 ) {
                     SettingsSwitch(isOn: $apiEnabled)
-                        .accessibilityLabel("本地 API 与 MCP")
+                        .accessibilityLabel(lang.t("本地 API 与 MCP", "Local API & MCP"))
                         .onChange(of: apiEnabled) { _, newValue in
                             applyAPIEnabled(newValue)
                         }
@@ -38,16 +40,37 @@ struct LocalAPIPane: View {
                 if apiEnabled {
                     SettingsRowDivider()
 
+                    SettingsRow(
+                        title: lang.t("只读网页看板", "Read-only Web Dashboard"),
+                        subtitle: "\(baseURL)/dashboard"
+                    ) {
+                        Link(destination: URL(string: "\(baseURL)/dashboard")!) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "safari")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text(lang.t("打开看板", "Open Dashboard"))
+                                    .font(theme.font(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(theme.accentGradient))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    SettingsRowDivider()
+
                     copyRow(
-                        title: "添加到 Claude Code",
+                        title: lang.t("添加到 Claude Code", "Add to Claude Code"),
                         line: "claude mcp add --transport http claudebar \(baseURL)/mcp"
                     )
 
                     SettingsRowDivider()
 
                     copyRow(
-                        title: "在终端中查询",
-                        line: "curl \(baseURL)/status"
+                        title: lang.t("在终端中查询台账", "Query ledger via curl"),
+                        line: "curl \(baseURL)/ledger"
                     )
 
                     SettingsRowDivider()
@@ -57,10 +80,13 @@ struct LocalAPIPane: View {
                             .fill(theme.statusHealthy)
                             .frame(width: 6, height: 6)
 
-                        Text("正在监听 127.0.0.1:\(port) — 路由：/status · /providers · /forecast · /usage/days · /mcp")
-                            .font(theme.font(size: 11, weight: .medium))
-                            .foregroundStyle(theme.textSecondary)
-                            .textSelection(.enabled)
+                        Text(lang.t(
+                            "正在监听 127.0.0.1:\(port) — 路由：/status · /providers · /forecast · /usage/days · /ledger · /dashboard · /mcp",
+                            "Listening on 127.0.0.1:\(port) — Routes: /status · /providers · /forecast · /usage/days · /ledger · /dashboard · /mcp"
+                        ))
+                        .font(theme.font(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textSecondary)
+                        .textSelection(.enabled)
                     }
                 }
             }
@@ -70,8 +96,6 @@ struct LocalAPIPane: View {
             port = LocalAPI.port() ?? Int(LocalAPI.defaultPort)
         }
         .onReceive(NotificationCenter.default.publisher(for: .localAPIPortChanged).receive(on: DispatchQueue.main)) { _ in
-            // The server says its socket is ready — the file now names the
-            // port that actually answers, default or moved.
             port = LocalAPI.port() ?? port
         }
     }
@@ -80,23 +104,20 @@ struct LocalAPIPane: View {
         "http://127.0.0.1:\(port)"
     }
 
-    /// One line to copy: the line itself in selectable text, a copy button
-    /// beside it.
     private func copyRow(title: String, line: String) -> some View {
         SettingsRow(
             title: title,
             subtitle: line
         ) {
-            SettingsActionButton(title: "复制", iconName: "doc.on.doc", style: .secondary) {
+            SettingsActionButton(title: lang.t("复制", "Copy"), iconName: "doc.on.doc", style: .secondary) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(line, forType: .string)
             }
-            .accessibilityLabel("复制「\(title)」命令")
+            .accessibilityLabel(lang.t("复制「\(title)」命令", "Copy \(title)"))
         }
     }
 
     private func applyAPIEnabled(_ newValue: Bool) {
-        // Ignore the programmatic sync in onAppear.
         guard newValue != settings.localAPI.isLocalAPIEnabled() else { return }
         settings.localAPI.setLocalAPIEnabled(newValue)
         NotificationCenter.default.post(

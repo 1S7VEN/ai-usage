@@ -747,6 +747,127 @@ fn open_external_url(url: String) -> Result<(), String> {
     open_url_in_browser(&url)
 }
 
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReleaseCheckResult {
+    current_version: String,
+    latest_version: Option<String>,
+    has_update: bool,
+    title: Option<String>,
+    notes: Option<String>,
+    html_url: String,
+    error: Option<String>,
+}
+
+fn is_newer_version(candidate: &str, current: &str) -> bool {
+    let parse = |s: &str| -> Vec<u64> {
+        s.trim()
+            .trim_start_matches(['v', 'V'])
+            .split('.')
+            .map(|seg| {
+                seg.chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect::<String>()
+                    .parse::<u64>()
+                    .unwrap_or(0)
+            })
+            .collect()
+    };
+    let a = parse(candidate);
+    let b = parse(current);
+    for i in 0..a.len().max(b.len()) {
+        let av = *a.get(i).unwrap_or(&0);
+        let bv = *b.get(i).unwrap_or(&0);
+        if av != bv {
+            return av > bv;
+        }
+    }
+    false
+}
+
+#[tauri::command]
+async fn check_latest_release() -> ReleaseCheckResult {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let fallback_url = "https://github.com/1S7VEN/ai-usage/releases".to_string();
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .user_agent(format!("AI-Usage-Windows/{current}"))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            return ReleaseCheckResult {
+                current_version: current,
+                latest_version: None,
+                has_update: false,
+                title: None,
+                notes: None,
+                html_url: fallback_url,
+                error: Some(e.to_string()),
+            };
+        }
+    };
+
+    match client
+        .get("https://api.github.com/repos/1S7VEN/ai-usage/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => {
+            let v: serde_json::Value = match resp.json().await {
+                Ok(j) => j,
+                Err(e) => {
+                    return ReleaseCheckResult {
+                        current_version: current,
+                        latest_version: None,
+                        has_update: false,
+                        title: None,
+                        notes: None,
+                        html_url: fallback_url,
+                        error: Some(e.to_string()),
+                    };
+                }
+            };
+            let tag = v.get("tag_name").and_then(|x| x.as_str()).unwrap_or("").trim();
+            let clean = tag.trim_start_matches(['v', 'V']).to_string();
+            let has_update = !clean.is_empty() && is_newer_version(&clean, &current);
+            ReleaseCheckResult {
+                current_version: current,
+                latest_version: if clean.is_empty() { None } else { Some(clean) },
+                has_update,
+                title: v.get("name").and_then(|x| x.as_str()).map(|s| s.to_string()),
+                notes: v.get("body").and_then(|x| x.as_str()).map(|s| s.to_string()),
+                html_url: v
+                    .get("html_url")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or(&fallback_url)
+                    .to_string(),
+                error: None,
+            }
+        }
+        Ok(resp) => ReleaseCheckResult {
+            current_version: current,
+            latest_version: None,
+            has_update: false,
+            title: None,
+            notes: None,
+            html_url: fallback_url,
+            error: Some(format!("HTTP {}", resp.status())),
+        },
+        Err(e) => ReleaseCheckResult {
+            current_version: current,
+            latest_version: None,
+            has_update: false,
+            title: None,
+            notes: None,
+            html_url: fallback_url,
+            error: Some(e.to_string()),
+        },
+    }
+}
+
 #[tauri::command]
 fn hide_window(app: AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
@@ -841,6 +962,7 @@ pub fn run() {
             submit_add_account_code,
             cancel_add_account,
             open_external_url,
+            check_latest_release,
             hide_window,
         ])
         .run(tauri::generate_context!())

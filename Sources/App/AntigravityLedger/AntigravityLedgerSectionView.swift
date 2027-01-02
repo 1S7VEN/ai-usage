@@ -15,6 +15,7 @@ struct AntigravityLedgerSectionView: View {
     @State private var settings = AppSettings.shared
     @State private var ledger = AntigravityAccountLedger.shared
     @State private var vault = AntigravityVaultService.shared
+    @State private var lang = AppLanguage.shared
     @State private var selectedTerminalId: String = AntigravityCLILoginHelper.preferredTerminal?.id ?? "com.apple.Terminal"
     @State private var editingEmail: String?
     @State private var draftNickname = ""
@@ -69,13 +70,13 @@ struct AntigravityLedgerSectionView: View {
                 Image(systemName: "key.fill")
                     .popoverFont(10, weight: .semibold)
                     .foregroundStyle(theme.accentPrimary)
-                Text("添加 Antigravity 新账号（已隔离）")
+                Text(lang.t("添加 Antigravity 新账号（已隔离）", "Add Antigravity Account (Isolated)"))
                     .popoverFont(10, weight: .bold)
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if vault.pendingAuthURL != nil {
-                    Button(copiedAuthURL ? "已复制" : "复制链接") {
+                    Button(copiedAuthURL ? lang.t("已复制", "Copied") : lang.t("复制链接", "Copy Link")) {
                         if vault.copyPendingAuthURL() {
                             copiedAuthURL = true
                             Task { @MainActor in
@@ -88,7 +89,7 @@ struct AntigravityLedgerSectionView: View {
                     .foregroundStyle(copiedAuthURL ? theme.statusHealthy : theme.accentPrimary)
                     .buttonStyle(.plain)
                     .help("复制重定向前的原始授权链接，可粘贴到任意其他浏览器登录")
-                    Button("打开网页") {
+                    Button(lang.t("打开网页", "Open Browser")) {
                         vault.openPendingAuthURL()
                     }
                     .popoverFont(9, weight: .semibold)
@@ -96,7 +97,7 @@ struct AntigravityLedgerSectionView: View {
                     .buttonStyle(.plain)
                 }
                 if vault.addAccountError != nil, let onAddAccount {
-                    Button("重试") {
+                    Button(lang.t("重试", "Retry")) {
                         authCodeInput = ""
                         onAddAccount()
                     }
@@ -104,7 +105,7 @@ struct AntigravityLedgerSectionView: View {
                     .foregroundStyle(theme.statusWarning)
                     .buttonStyle(.plain)
                 }
-                Button("取消") {
+                Button(lang.t("取消", "Cancel")) {
                     copiedAuthURL = false
                     if let onCancelAddAccount {
                         onCancelAddAccount()
@@ -118,7 +119,7 @@ struct AntigravityLedgerSectionView: View {
             }
 
             HStack(spacing: 6) {
-                TextField("粘贴网页复制的授权码…", text: $authCodeInput)
+                TextField(lang.t("粘贴网页复制的授权码…", "Paste OAuth code from browser…"), text: $authCodeInput)
                     .textFieldStyle(.roundedBorder)
                     .font(theme.font(size: 11))
                     .onSubmit {
@@ -126,7 +127,7 @@ struct AntigravityLedgerSectionView: View {
                     }
 
                 Button(action: submitAuthCode) {
-                    Text(vault.isSubmittingAuthCode ? "验证中…" : "粘贴并提交")
+                    Text(vault.isSubmittingAuthCode ? lang.t("验证中…", "Verifying…") : lang.t("粘贴并提交", "Paste & Submit"))
                         .popoverFont(10, weight: .semibold)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)
@@ -232,12 +233,12 @@ struct AntigravityLedgerSectionView: View {
                 )
                 filterChip(
                     filter: .available,
-                    title: "可用 \(availableCount)",
+                    title: lang.t("可用 \(availableCount)", "Ready \(availableCount)"),
                     activeColor: theme.statusHealthy
                 )
                 filterChip(
                     filter: .depleted,
-                    title: "不可用 \(depletedCount)",
+                    title: lang.t("不可用 \(depletedCount)", "Unavailable \(depletedCount)"),
                     activeColor: theme.statusCritical
                 )
 
@@ -249,9 +250,9 @@ struct AntigravityLedgerSectionView: View {
                             sortRaw = option.rawValue
                         } label: {
                             let labelText = switch option {
-                            case .weeklyFirst: "每周优先（每周→会话）"
-                            case .sessionFirst: "会话优先（会话→每周）"
-                            case .manual: "手动顺序"
+                            case .weeklyFirst: lang.t("每周优先（每周→会话）", "Weekly first (W→S)")
+                            case .sessionFirst: lang.t("会话优先（会话→每周）", "Session first (S→W)")
+                            case .manual: lang.t("手动顺序", "Manual order")
                             }
                             if option == selectedSort {
                                 Label(labelText, systemImage: "checkmark")
@@ -281,11 +282,11 @@ struct AntigravityLedgerSectionView: View {
 
             if displayed.isEmpty {
                 HStack(spacing: 8) {
-                    Text("当前筛选下无账号")
+                    Text(lang.t("当前筛选下无账号", "No accounts match filter"))
                         .popoverFont(10, weight: .medium)
                         .foregroundStyle(theme.textTertiary)
                     Spacer()
-                    Button("显示全部") {
+                    Button(lang.t("显示全部", "Show All")) {
                         filterRaw = AntigravityLedgerFilter.all.rawValue
                     }
                     .popoverFont(9, weight: .semibold)
@@ -532,7 +533,7 @@ struct AntigravityLedgerSectionView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
-                    Button("取消") {
+                    Button(lang.t("取消", "Cancel")) {
                         editingEmail = nil
                     }
                     .buttonStyle(.bordered)

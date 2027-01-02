@@ -13,6 +13,8 @@ struct SettingsSidebarView: View {
     var filter: String = ""
 
     @Environment(\.appTheme) private var theme
+    @State private var lang = AppLanguage.shared
+    @State private var releaseChecker = GitHubReleaseChecker.shared
     #if ENABLE_SPARKLE
     @Environment(\.sparkleUpdater) private var sparkleUpdater
     #endif
@@ -22,11 +24,7 @@ struct SettingsSidebarView: View {
     }
 
     private var updateStatus: UpdateStatus {
-        #if ENABLE_SPARKLE
-        UpdateStatus(updater: sparkleUpdater)
-        #else
-        .installed
-        #endif
+        releaseChecker.currentStatus
     }
 
     private var updateStatusColor: Color {
@@ -55,9 +53,24 @@ struct SettingsSidebarView: View {
                     .frame(width: 22, height: 22)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-                Text("AI用量")
+                Text(lang.t("AI用量", "AI Usage"))
                     .font(theme.font(size: 14, weight: .bold))
                     .foregroundStyle(theme.textPrimary)
+
+                Spacer(minLength: 4)
+
+                Button {
+                    lang.toggleQuick()
+                } label: {
+                    Text(lang.isEnglish ? "中" : "EN")
+                        .font(theme.font(size: 9, weight: .bold))
+                        .foregroundStyle(theme.accentPrimary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(theme.accentPrimary.opacity(0.15)))
+                }
+                .buttonStyle(.plain)
+                .help(lang.t("切换为英文", "Switch to Chinese"))
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
@@ -66,7 +79,7 @@ struct SettingsSidebarView: View {
                 let sections = group.sections.filter { visibleSections.contains($0) }
 
                 if !sections.isEmpty {
-                    Text(group.title.uppercased())
+                    Text(group.localizedTitle)
                         .font(theme.font(size: 9, weight: .semibold))
                         .foregroundStyle(theme.textTertiary)
                         .tracking(1.2)
@@ -93,7 +106,7 @@ struct SettingsSidebarView: View {
                     .fill(updateStatusColor)
                     .frame(width: 7, height: 7)
 
-                Text(updateStatus.footer)
+                Text(updateStatus.footer(isEnglish: lang.isEnglish))
                     .font(theme.font(size: 10, weight: .medium))
                     .foregroundStyle(theme.textTertiary)
             }
@@ -136,7 +149,7 @@ private struct SidebarItem: View {
                         .foregroundStyle(isSelected && theme.id != "cli" ? .white : theme.textSecondary)
                 }
 
-                Text(section.title)
+                Text(section.localizedTitle)
                     .font(theme.font(size: 13, weight: theme.isOutlined ? .bold : .medium))
                     .foregroundStyle(isSelected ? (theme.isOutlined ? theme.glassBackground : theme.textPrimary) : theme.textSecondary)
 

@@ -71,6 +71,7 @@ export interface DashboardSnapshot {
 }
 
 export interface AppSettings {
+  language: "system" | "zh" | "en";
   mode: "local" | "remote";
   remoteUrl: string;
   agyPath: string;
@@ -87,4 +88,14 @@ export interface AddAccountState {
   isSubmittingCode: boolean;
   error?: string | null;
   statusMessage?: string | null;
+}
+
+export interface ReleaseCheckResult {
+  currentVersion: string;
+  latestVersion?: string | null;
+  hasUpdate: boolean;
+  title?: string | null;
+  notes?: string | null;
+  htmlUrl: string;
+  error?: string | null;
 }
