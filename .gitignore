@@ -29,3 +29,7 @@ windows/node_modules/
 windows/dist/
 windows/dist-win/
 windows/src-tauri/target/
+
+# Python bytecode
+__pycache__/
+*.pyc
