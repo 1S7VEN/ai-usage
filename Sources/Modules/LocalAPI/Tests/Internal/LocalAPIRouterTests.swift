@@ -65,7 +65,7 @@ struct LocalAPIRouterTests {
         #expect(index["name"] as? String == "claudebar")
         #expect(index["version"] as? String == "9.9.9")
         #expect(index["mcp"] as? String == "/mcp")
-        #expect(index["endpoints"] as? [String] == ["/status", "/providers", "/forecast", "/usage/days?n=30"])
+        #expect(index["endpoints"] as? [String] == ["/status", "/providers", "/forecast", "/usage/days?n=30", "/ledger", "/dashboard"])
     }
 
     @Test func `should answer status with the line the Overview reads`() async throws {
@@ -157,6 +157,32 @@ struct LocalAPIRouterTests {
         #expect(posted.headers["Allow"] == "GET")
         #expect(gotten.status == 405)
         #expect(gotten.headers["Allow"] == "POST")
+
+        let ledgerPost = await router.answer(LocalAPIRequest(method: "POST", path: "/ledger", body: Data()))
+        let dashPost = await router.answer(LocalAPIRequest(method: "POST", path: "/dashboard", body: Data()))
+        #expect(ledgerPost.status == 405)
+        #expect(ledgerPost.headers["Allow"] == "GET")
+        #expect(dashPost.status == 405)
+        #expect(dashPost.headers["Allow"] == "GET")
+    }
+
+    @Test func `should answer ledger with json payload and dashboard with html`() async throws {
+        let (router, _) = makeRouter()
+
+        let ledger = await router.answer(get("/ledger"))
+        #expect(ledger.status == 200)
+        let body = try object(ledger)
+        #expect(body["updatedAt"] as? String != nil)
+        #expect(body["providers"] as? [[String: Any]] != nil)
+        #expect(body["antigravityLedger"] as? [String: Any] != nil)
+        #expect(body["codexHistory"] as? [[String: Any]] != nil)
+
+        let dash = await router.answer(get("/dashboard"))
+        #expect(dash.status == 200)
+        #expect(dash.headers["Content-Type"] == "text/html; charset=utf-8")
+        let html = String(decoding: dash.body, as: UTF8.self)
+        #expect(html.contains("AI用量 看板"))
+        #expect(html.contains("v9.9.9"))
     }
 
     // MARK: - Who may ask

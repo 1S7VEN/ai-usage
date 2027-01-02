@@ -1,0 +1,21 @@
+{
+  "name": "ai-usage-windows",
+  "private": true,
+  "version": "1.4.0",
+  "type": "module",
+  "description": "AI用量 Windows 版（Tauri 2，双模：本机完整模式 + 远程看板模式）",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.2.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

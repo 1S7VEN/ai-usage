@@ -23,3 +23,9 @@ build/
 drafts/
 
 /dist/
+
+# Windows Tauri 2 build outputs
+windows/node_modules/
+windows/dist/
+windows/dist-win/
+windows/src-tauri/target/

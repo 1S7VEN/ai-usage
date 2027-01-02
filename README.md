@@ -48,3 +48,10 @@ GitHub 仅用于源码同步、版本管理和 Release 发布。推送到 main �
 ## 开源协议与致谢
 
 本项目基于 [tddworks/ClaudeBar](https://github.com/tddworks/ClaudeBar) 开发，继续遵循 [Apache License 2.0](LICENSE) 开源协议，保留原始版权声明与 [NOTICE](NOTICE)。
+
+## Windows 支持（开源双模 + 轻量托盘伴侣）
+
+- **Tauri 2 完整 Windows 版**（`windows/`）：支持「本机完整模式」（官方 `agy` / `codex` CLI + DPAPI 多号加密保险箱 + 目录监听自动补刷）与「远程看板模式」（只读连接 Mac 主机 LocalAPI `/ledger`）。详见 [windows/README.md](windows/README.md)。
+- **轻量 Python 托盘伴侣**（`windows/tray-viewer/`）：零凭据、零 OAuth，托盘直接显示剩余百分比，点击打开 Mac LocalAPI `/dashboard` 网页看板。详见 [windows/tray-viewer/README.md](windows/tray-viewer/README.md)。
+- **Mac 只读网页看板**：开启 LocalAPI 后访问 `http://127.0.0.1:19848/dashboard`（数据接口 `/ledger`）。
+- **Windows 自动打包**：`.github/workflows/build-windows.yml` 仅在打 `v*` 标签或手动触发（`workflow_dispatch`）时运行（公开仓免费）。
