@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AI用量",
+  "productName": "AI-Usage",
   "version": "1.4.0",
   "identifier": "com.one7.ai-usage.windows",
   "build": {
@@ -44,7 +44,19 @@
       "icons/128x128@2x.png",
       "icons/icon.ico"
     ],
-    "shortDescription": "AI 配额与用量监控",
-    "longDescription": "开源 AI 配额与用量监控工具（官方 CLI 合规模式，支持本机完整模式与远程只读看板模式）。"
+    "shortDescription": "AI quota and usage monitor",
+    "longDescription": "Open-source AI quota and usage monitor for Windows (official CLI compliant mode and remote read-only LocalAPI dashboard).",
+    "windows": {
+      "wix": {
+        "language": "zh-CN"
+      },
+      "nsis": {
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }
