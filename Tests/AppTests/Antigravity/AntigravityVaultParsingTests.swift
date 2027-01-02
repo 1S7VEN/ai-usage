@@ -307,4 +307,37 @@ struct AntigravityVaultParsingTests {
         #expect(entry?.weeklyRemaining(at: laterTime) == 95)
         #expect(ledger.activeEmail == "jcj@example.com")
     }
+
+    @Test
+    @MainActor
+    func `should clear activeEmail while preserving ledger entries on sign-out`() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ai-usage-ledger-signout-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let fileURL = tempDir.appendingPathComponent("antigravity-ledger.json")
+        let ledger = AntigravityAccountLedger(fileURL: fileURL)
+
+        let seedTime = Date(timeIntervalSince1970: 1_800_000_000)
+        ledger.recordVaultUpdate(
+            email: "one7omni@gmail.com",
+            planBadge: "GOOGLE AI PRO",
+            quotas: [
+                AntigravityLedgerQuota(id: "session", title: "会话", percentRemaining: 40),
+                AntigravityLedgerQuota(id: "weekly", title: "每周", percentRemaining: 74),
+            ],
+            capturedAt: seedTime,
+            sourceLabel: "官方 CLI"
+        )
+        #expect(ledger.activeEmail == "one7omni@gmail.com")
+
+        ledger.clearActiveEmail()
+
+        #expect(ledger.activeEmail == nil)
+        #expect(ledger.entries.count == 1)
+        #expect(ledger.entries.first?.email == "one7omni@gmail.com")
+        #expect(ledger.entries.first?.sessionRemaining(at: seedTime) == 40)
+        #expect(ledger.entries.first?.weeklyRemaining(at: seedTime) == 74)
+    }
 }

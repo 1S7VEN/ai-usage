@@ -48,8 +48,12 @@ final class StatusItemLabelDriver {
     private var lastSignOutRefreshedEmail: String?
     private var agyAuthWatcher: DispatchSourceFileSystemObject?
     private var agyAuthWatchFD: Int32 = -1
+    private var agyTokenFileWatcher: DispatchSourceFileSystemObject?
+    private var agyTokenFileWatchFD: Int32 = -1
     private var agyAuthDebounceTask: Task<Void, Never>?
-    private var lastObservedTokenFileEmail: String?
+    private var agyAuthPollTask: Task<Void, Never>?
+    private var isCheckingAgyAuthChange = false
+    private var lastObservedActiveEmail: String?
 
     /// Coalesces renders into actual button writes: at most one per
     /// `minimumWriteInterval`, plus the trailing flush. Everything the pixels
@@ -152,30 +156,92 @@ final class StatusItemLabelDriver {
 
     private func startAgyAuthDirectoryWatcher() {
         guard agyAuthWatcher == nil else { return }
-        lastObservedTokenFileEmail = AntigravityKeychainVault.readActiveTokenFileEmail()
+        lastObservedActiveEmail = AntigravityKeychainVault.readActiveTokenFileEmail()
             ?? AntigravityAccountLedger.shared.activeEmail
 
+        Task { @MainActor [weak self] in
+            let activeEmail = await AntigravityKeychainVault.shared.readActiveAgyEmail()
+            guard let self else { return }
+            if let activeEmail, !activeEmail.isEmpty {
+                self.lastObservedActiveEmail = activeEmail
+            }
+        }
+
         let cliDir = AntigravityKeychainVault.agyTokenFileURL.deletingLastPathComponent()
-        guard FileManager.default.fileExists(atPath: cliDir.path) else { return }
-        let fd = open(cliDir.path, O_EVTONLY)
+        if FileManager.default.fileExists(atPath: cliDir.path) {
+            let fd = open(cliDir.path, O_EVTONLY)
+            if fd >= 0 {
+                agyAuthWatchFD = fd
+                let source = DispatchSource.makeFileSystemObjectSource(
+                    fileDescriptor: fd,
+                    eventMask: [.write, .delete, .rename],
+                    queue: .main
+                )
+                source.setEventHandler { [weak self] in
+                    MainActor.assumeIsolated {
+                        self?.attachAgyTokenFileWatcherIfNeeded()
+                        self?.scheduleAgyAuthChangeCheck()
+                    }
+                }
+                source.setCancelHandler { [fd] in
+                    Darwin.close(fd)
+                }
+                agyAuthWatcher = source
+                source.resume()
+            }
+        }
+
+        attachAgyTokenFileWatcherIfNeeded()
+        startAgyAuthPollLoop()
+    }
+
+    private func attachAgyTokenFileWatcherIfNeeded() {
+        guard agyTokenFileWatcher == nil else { return }
+        let tokenURL = AntigravityKeychainVault.agyTokenFileURL
+        guard FileManager.default.fileExists(atPath: tokenURL.path) else { return }
+        let fd = open(tokenURL.path, O_EVTONLY)
         guard fd >= 0 else { return }
-        agyAuthWatchFD = fd
+        agyTokenFileWatchFD = fd
 
         let source = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd,
-            eventMask: [.write, .delete, .rename],
+            eventMask: [.write, .extend, .attrib, .delete, .rename, .revoke],
             queue: .main
         )
         source.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
-                self?.scheduleAgyAuthChangeCheck()
+                guard let self else { return }
+                let flags = source.data
+                if flags.contains(.delete) || flags.contains(.rename) || flags.contains(.revoke) {
+                    self.detachAgyTokenFileWatcher()
+                    self.attachAgyTokenFileWatcherIfNeeded()
+                }
+                self.scheduleAgyAuthChangeCheck()
             }
         }
         source.setCancelHandler { [fd] in
             Darwin.close(fd)
         }
-        agyAuthWatcher = source
+        agyTokenFileWatcher = source
         source.resume()
+    }
+
+    private func detachAgyTokenFileWatcher() {
+        agyTokenFileWatcher?.cancel()
+        agyTokenFileWatcher = nil
+        agyTokenFileWatchFD = -1
+    }
+
+    private func startAgyAuthPollLoop() {
+        guard agyAuthPollTask == nil else { return }
+        agyAuthPollTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard let self, !Task.isCancelled else { return }
+                self.attachAgyTokenFileWatcherIfNeeded()
+                await self.handleAgyAuthChange()
+            }
+        }
     }
 
     private func scheduleAgyAuthChangeCheck() {
@@ -183,27 +249,31 @@ final class StatusItemLabelDriver {
         agyAuthDebounceTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(1200))
             guard let self, !Task.isCancelled else { return }
-            self.handleAgyAuthDirectoryChange()
+            await self.handleAgyAuthChange()
         }
     }
 
-    private func handleAgyAuthDirectoryChange() {
-        let currentFileEmail = AntigravityKeychainVault.readActiveTokenFileEmail()
-        let previousEmail = lastObservedTokenFileEmail
+    private func handleAgyAuthChange() async {
+        guard !isCheckingAgyAuthChange else { return }
+        isCheckingAgyAuthChange = true
+        defer { isCheckingAgyAuthChange = false }
+
+        let currentEmail = await AntigravityKeychainVault.shared.readActiveAgyEmail()
+        let previousEmail = lastObservedActiveEmail
             ?? lastLedgerEmail
             ?? AntigravityAccountLedger.shared.activeEmail
         let prevKey = previousEmail?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let currKey = currentFileEmail?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let currKey = currentEmail?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard prevKey != currKey else { return }
 
-        lastObservedTokenFileEmail = currentFileEmail
+        lastObservedActiveEmail = currentEmail
         let configuredAgyPath = monitor.login(id: "antigravity")
             .flatMap { monitor.product(of: $0)?.configuration.cliPath }
 
         let isSignOut = (currKey == nil)
         if let departedEmail = AntigravityVaultService.departedEmailToRefresh(
             previousEmail: previousEmail,
-            newEmail: currentFileEmail,
+            newEmail: currentEmail,
             isSignOutError: isSignOut,
             alreadyRefreshedEmail: isSignOut ? lastSignOutRefreshedEmail : nil
         ) {
@@ -212,21 +282,19 @@ final class StatusItemLabelDriver {
             } else {
                 lastSignOutRefreshedEmail = nil
             }
-            Task { @MainActor in
-                await AntigravityVaultService.shared.refreshDepartedAccountIfNeeded(
-                    email: departedEmail,
-                    configuredAgyPath: configuredAgyPath
-                )
-            }
+            await AntigravityVaultService.shared.refreshDepartedAccountIfNeeded(
+                email: departedEmail,
+                configuredAgyPath: configuredAgyPath
+            )
         } else if !isSignOut {
             lastSignOutRefreshedEmail = nil
         }
 
-        if currKey != nil {
-            Task { @MainActor in
-                await monitor.refresh(providerId: "antigravity", kind: .interactive)
-            }
+        if isSignOut {
+            AntigravityAccountLedger.shared.clearActiveEmail()
+            lastLedgerEmail = nil
         }
+        await monitor.refresh(providerId: "antigravity", kind: .interactive)
     }
 
     private func currentLabelContent() -> LabelContent {
@@ -246,7 +314,7 @@ final class StatusItemLabelDriver {
                     lastLedgerEmail = resolvedEmail
                     lastLedgerCapturedAt = agSnapshot.capturedAt
                     if let resolvedEmail, !resolvedEmail.isEmpty {
-                        lastObservedTokenFileEmail = resolvedEmail
+                        lastObservedActiveEmail = resolvedEmail
                     }
                     lastSignOutRefreshedEmail = nil
                     let agSource = ag.answeredByLabel

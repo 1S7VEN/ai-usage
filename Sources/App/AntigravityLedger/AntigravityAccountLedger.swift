@@ -283,6 +283,14 @@ public final class AntigravityAccountLedger {
         save()
     }
 
+    /// Clears the active CLI marker without removing any ledger entries,
+    /// used when `agy` signs out so departed accounts stop displaying the `CLI` badge.
+    public func clearActiveEmail() {
+        guard activeEmail != nil else { return }
+        activeEmail = nil
+        save()
+    }
+
     public func remove(email: String) {
         let key = email.lowercased()
         let before = entries.count

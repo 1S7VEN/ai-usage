@@ -36,16 +36,24 @@ public actor AntigravityKeychainVault {
         return Self.extractEmail(from: trimmed)
     }
 
+    /// Returns the email of the currently active `agy` CLI credential, checking
+    /// Keychain (`gemini/antigravity-unified`) first to match `agy` keyringAuth,
+    /// then the oauth token file, then the legacy Keychain slot.
+    public func readActiveAgyEmail() -> String? {
+        guard let raw = readActiveAgyCredential() else { return nil }
+        return Self.extractEmail(from: raw)
+    }
+
     public func readActiveAgyCredential(matchingEmail: String? = nil) -> String? {
         var candidates: [String] = []
-        if let fileData = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8) {
-            let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let unified = readGenericPassword(service: Self.agyService, account: Self.agyUnifiedAccount) {
+            let trimmed = unified.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 candidates.append(trimmed)
             }
         }
-        if let unified = readGenericPassword(service: Self.agyService, account: Self.agyUnifiedAccount) {
-            let trimmed = unified.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let fileData = try? String(contentsOf: Self.agyTokenFileURL, encoding: .utf8) {
+            let trimmed = fileData.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 candidates.append(trimmed)
             }
